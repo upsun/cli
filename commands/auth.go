@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -412,7 +413,7 @@ func canOpenURLs(browserOption string) bool {
 }
 
 // openURL opens a URL in a browser, and reports whether it did.
-func openURL(url, browserOption string) bool {
+func openURL(u, browserOption string) bool {
 	if !hasDisplay() {
 		debugLogf("Not opening URL (no display found)")
 		return false
@@ -422,7 +423,7 @@ func openURL(url, browserOption string) bool {
 		return false
 	}
 	//nolint:gosec // the browser is chosen by the user or the OS
-	return exec.Command(args[0], append(args[1:], url)...).Run() == nil
+	return exec.Command(args[0], append(args[1:], u)...).Run() == nil
 }
 
 func newAuthTokenCommand(cnf *config.Config) *cobra.Command {
@@ -440,7 +441,9 @@ func newAuthTokenCommand(cnf *config.Config) *cobra.Command {
 		Example: fmt.Sprintf("  # Print the payload for JWT-formatted tokens\n"+
 			"  %[1]s auth:token -W | cut -d. -f2 | base64 -d\n\n"+
 			"  # Print an Authorization header, e.g. for: curl -H\"$(%[1]s auth:token -HW)\" %[2]s/users/me\n"+
-			"  %[1]s auth:token -HW",
+			"  %[1]s auth:token -HW\n\n"+
+			"  # Print a token for an MCP server, when logged in with an API token\n"+
+			"  %[1]s auth:token -W --resource https://mcp.example.com/mcp",
 			cnf.Application.Executable, strings.TrimRight(cnf.API.BaseURL, "/")),
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if noWarn, _ := cmd.Flags().GetBool("no-warn"); !noWarn {
@@ -450,9 +453,19 @@ func newAuthTokenCommand(cnf *config.Config) *cobra.Command {
 			if err != nil {
 				return err
 			}
+			resource, _ := cmd.Flags().GetString("resource")
+			if resource != "" {
+				if err := validateResource(resource); err != nil {
+					return err
+				}
+			}
 			var tok *auth.Token
 			if err := withLogin(cmd, cnf, m, func() (err error) {
-				tok, err = m.Token(cmd.Context(), "")
+				if resource != "" {
+					tok, err = m.ResourceToken(cmd.Context(), resource)
+				} else {
+					tok, err = m.Token(cmd.Context(), "")
+				}
 				return err
 			}); err != nil {
 				return err
@@ -466,9 +479,20 @@ func newAuthTokenCommand(cnf *config.Config) *cobra.Command {
 		},
 	}
 	cmd.Flags().BoolP("header", "H", false, `Prefix the token with "Authorization: Bearer " to make an RFC 6750 header`)
+	cmd.Flags().String("resource", "", "Obtain a token for another resource (RFC 8707), e.g. an MCP server URL."+
+		" This is only supported when logged in with an API token.")
 	cmd.Flags().BoolP("no-warn", "W", false, "Suppress the warning that is printed by default to stderr."+
 		" This option is preferred over redirecting stderr, as that would hide other potentially useful messages.")
 	return cmd
+}
+
+// validateResource checks that a resource indicator is an absolute URI without a fragment (RFC 8707, section 2).
+func validateResource(resource string) error {
+	u, err := url.Parse(resource)
+	if err != nil || !u.IsAbs() || u.Host == "" || u.Fragment != "" || strings.Contains(resource, "#") {
+		return fmt.Errorf("invalid resource %q: it must be an absolute URL without a fragment", resource)
+	}
+	return nil
 }
 
 // newAuthInternalCommand is used by the legacy CLI to get tokens and auth state. It never prompts.

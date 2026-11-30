@@ -137,7 +137,7 @@ func TestOAuthClient_TokenResponses(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			srv := newScriptedServer(t, c.responses...)
-			e, err := srv.client().ExchangeAPIToken(context.Background(), "api-token")
+			e, err := srv.client().ExchangeAPIToken(context.Background(), "api-token", "")
 			switch {
 			case c.wantCode != "":
 				var oerr *OAuthError
