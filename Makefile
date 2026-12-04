@@ -283,31 +283,20 @@ lint-php: composer-dev ## Run PHP linters (php-cs-fixer, PHPStan)
 update-registry: ## Refresh the embedded image registry from meta.upsun.com
 	cd pkg/registry && go run gen.go
 
-# Fail if the embedded image registry is stale.
-.PHONY: check-registry
-check-registry: update-registry
-	git diff --exit-code -- pkg/registry/registry.json
-
 # The Flex config schema, used by lint, is from https://meta.upsun.com/schema/upsun (the upsun/meta repository).
 # Fixed config is checked with the same schema and an overlay, internal/schema/fixed-overlay.json.
 .PHONY: update-schema
 update-schema: ## Refresh the embedded Flex config schema from meta.upsun.com
 	cd internal/schema && go run gen.go
 
-# Fail if the embedded Flex config schema is stale.
-.PHONY: check-schema
-check-schema: update-schema
-	git diff --exit-code -- internal/schema/upsun-config-schema.json
-
 # The API's OpenAPI spec, used to validate the mock API in tests, is from https://meta.upsun.com/openapi-spec.
 .PHONY: update-openapi-spec
 update-openapi-spec: ## Refresh the OpenAPI spec used by the mock API
 	cd pkg/mockapi && go run gen.go
 
-# Fail if the OpenAPI spec is stale. Only a summary is printed, as the diff can be large.
-.PHONY: check-openapi-spec
-check-openapi-spec: update-openapi-spec
-	git diff --exit-code --stat -- pkg/mockapi/openapi.json
+# The update-upstream workflow runs this daily, and opens a pull request with a summary from scripts/upstream-diff.
+.PHONY: update-upstream
+update-upstream: update-registry update-schema update-openapi-spec ## Refresh all data embedded from meta.upsun.com
 
 # Installs dev dependencies, which a phar build removes. PHPStan's binary marks that they are installed.
 .PHONY: composer-dev
