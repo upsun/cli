@@ -10,7 +10,40 @@ permissions:
   contents: read
 
 jobs:
+  # Finds whether a pull request changes code, so that tests are skipped for documentation-only changes.
+  # Skipped jobs count as passed for required status checks, so jobs run if this one fails.
+  changes:
+    runs-on: ubuntu-latest
+
+    outputs:
+      code: ${{ steps.check.outputs.code }}
+
+    steps:
+      - name: Check out repository code
+        if: github.event_name == 'pull_request'
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          filter: blob:none
+
+      # Compares the commits the run was triggered for. Renames are listed as their old and new paths.
+      - name: Check changed files
+        id: check
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          code=true
+          if [ -n "$HEAD" ]; then
+            files=$(git diff --name-only --no-renames "$BASE...$HEAD")
+            # Only top-level Markdown files, as others may be embedded (e.g. templates).
+            grep -qvE '^[^/]+\.md$|^docs/' <<<"$files" || code=false
+          fi
+          echo "code=$code" | tee -a "$GITHUB_OUTPUT"
+
   test:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-latest
 
     steps:
@@ -47,10 +80,37 @@ jobs:
       - name: Run tests
         run: make test-go
 
+  goreleaser-check:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository code
+        uses: actions/checkout@v7
+
+      - name: Setup Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: ./go.mod
+          cache: false
+
+      - name: Get the GoReleaser version from the Makefile
+        id: tool-versions
+        run: echo "goreleaser=$(grep '^GORELEASER_VERSION' Makefile | cut -d= -f2 | tr -d ' ')" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Go binaries
+        uses: actions/cache@v6
+        with:
+          path: ~/go/bin
+          key: ${{ runner.os }}-go-bin-goreleaser-${{ steps.tool-versions.outputs.goreleaser }}
+
       - name: Check goreleaser config
         run: make goreleaser-check
 
   legacy-php:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-latest
 
     steps:
@@ -88,6 +148,8 @@ jobs:
         run: make internal/legacy/archives/platform.phar
 
   integration-test:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-latest
 
     # The tests run a CLI built for coverage, and record coverage data and command arguments.
@@ -137,47 +199,16 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y bash-completion zsh fish
 
       - name: Run integration tests
-        run: cd integration-tests && go test -count=1 ./...
+        run: cd integration-tests && go test -count=1 -parallel 8 ./...
 
       - name: Report coverage
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: make -s coverage-report >> "$GITHUB_STEP_SUMMARY"
 
-  # Runs the integration tests with legacy auth, which users can still enable with <PREFIX>GO_AUTH=0.
-  # TODO: remove once legacy auth is no longer used.
-  integration-test-legacy-auth:
-    runs-on: ubuntu-latest
-
-    env:
-      TEST_CLI_PATH: ${{ github.workspace }}/dist/legacy-auth/upsun
-      TEST_CLI_GO_AUTH: '0'
-
-    steps:
-      - name: Check out repository code
-        uses: actions/checkout@v7
-
-      - name: Setup Go
-        uses: actions/setup-go@v7
-        with:
-          go-version-file: ./go.mod
-
-      - name: Setup PHP
-        uses: shivammathur/setup-php@v2
-        with:
-          php-version: '8.5'
-          extensions: curl, openssl, phar, zlib
-          tools: composer:v2
-
-      - name: Build CLI
-        run: |
-          make php phar
-          CGO_ENABLED=0 go build -o "$TEST_CLI_PATH" ./cmd/platform
-
-      - name: Run integration tests
-        run: cd integration-tests && go test -count=1 ./...
-
   # Runs the integration tests with the legacy source on the system PHP, for PHP line coverage.
+  # Only on main, as it produces a report rather than a check.
   integration-test-php-coverage:
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
 
     env:
@@ -218,7 +249,7 @@ jobs:
         run: make php-coverage-cli
 
       - name: Run integration tests
-        run: cd integration-tests && go test -count=1 ./...
+        run: cd integration-tests && go test -count=1 -parallel 8 ./...
 
       - name: Report coverage
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
@@ -232,15 +263,14 @@ jobs:
           path: dist/php-coverage/html
 
   # Builds the CLI for all platforms, for integration tests on macOS and Windows, and for reviewers to test.
+  # Each platform is built in its own job, so that the tests can start sooner.
   build-cross:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
+    strategy:
+      matrix:
+        target: [linux-amd64, linux-arm64, darwin-amd64, darwin-arm64, windows-amd64]
     runs-on: ubuntu-latest
-
-    outputs:
-      linux-amd64: ${{ steps.upload-linux-amd64.outputs.artifact-url }}
-      linux-arm64: ${{ steps.upload-linux-arm64.outputs.artifact-url }}
-      darwin-amd64: ${{ steps.upload-darwin-amd64.outputs.artifact-url }}
-      darwin-arm64: ${{ steps.upload-darwin-arm64.outputs.artifact-url }}
-      windows-amd64: ${{ steps.upload-windows-amd64.outputs.artifact-url }}
 
     steps:
       - name: Check out repository code
@@ -273,69 +303,54 @@ jobs:
         run: make phar
 
       # 0.0.0 versions are dev builds, which do not check for updates.
-      - name: Build CLIs
+      - name: Build CLI
         env:
           PR: ${{ github.event.pull_request.number }}
           SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          TARGET: ${{ matrix.target }}
         run: |
           version=0.0.0-${PR:+pr}${PR:-$GITHUB_REF_NAME}+${SHA:0:7}
           php_version=$(sed -n 's/^PHP_VERSION = //p' Makefile)
-          for target in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64; do
-            goos=${target%/*} goarch=${target#*/}
-            make php GOOS=$goos GOARCH=$goarch
-            ext=; [ $goos = windows ] && ext=.exe
-            CGO_ENABLED=0 GOOS=$goos GOARCH=$goarch go build \
-              -ldflags "-X github.com/upsun/cli/internal/config.Version=$version -X github.com/upsun/cli/internal/legacy.PHPVersion=$php_version" \
-              -o dist/cross/$goos-$goarch/upsun$ext ./cmd/platform
-          done
+          goos=${TARGET%-*} goarch=${TARGET#*-}
+          make php GOOS=$goos GOARCH=$goarch
+          ext=; [ $goos = windows ] && ext=.exe
+          CGO_ENABLED=0 GOOS=$goos GOARCH=$goarch go build \
+            -ldflags "-X github.com/upsun/cli/internal/config.Version=$version -X github.com/upsun/cli/internal/legacy.PHPVersion=$php_version" \
+            -o dist/cross/$TARGET/upsun$ext ./cmd/platform
 
-      - name: Upload CLI (linux-amd64)
-        id: upload-linux-amd64
+      # Compiled here, so that the test jobs need no Go setup.
+      - name: Build integration tests
+        if: matrix.target == 'darwin-arm64' || matrix.target == 'windows-amd64'
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          goos=${TARGET%-*} goarch=${TARGET#*-}
+          ext=; [ "$goos" = windows ] && ext=.exe
+          CGO_ENABLED=0 GOOS=$goos GOARCH=$goarch go test -c -o "dist/tests/$TARGET/integration-tests$ext" ./integration-tests
+
+      - name: Upload CLI
         uses: actions/upload-artifact@v7
         with:
-          name: cli-linux-amd64
-          path: dist/cross/linux-amd64/
+          name: cli-${{ matrix.target }}
+          path: dist/cross/${{ matrix.target }}/
           retention-days: 7
 
-      - name: Upload CLI (linux-arm64)
-        id: upload-linux-arm64
+      - name: Upload integration tests
+        if: matrix.target == 'darwin-arm64' || matrix.target == 'windows-amd64'
         uses: actions/upload-artifact@v7
         with:
-          name: cli-linux-arm64
-          path: dist/cross/linux-arm64/
-          retention-days: 7
-
-      - name: Upload CLI (darwin-amd64)
-        id: upload-darwin-amd64
-        uses: actions/upload-artifact@v7
-        with:
-          name: cli-darwin-amd64
-          path: dist/cross/darwin-amd64/
-          retention-days: 7
-
-      - name: Upload CLI (darwin-arm64)
-        id: upload-darwin-arm64
-        uses: actions/upload-artifact@v7
-        with:
-          name: cli-darwin-arm64
-          path: dist/cross/darwin-arm64/
-          retention-days: 7
-
-      - name: Upload CLI (windows-amd64)
-        id: upload-windows-amd64
-        uses: actions/upload-artifact@v7
-        with:
-          name: cli-windows-amd64
-          path: dist/cross/windows-amd64/
+          name: integration-tests-${{ matrix.target }}
+          path: dist/tests/${{ matrix.target }}/
           retention-days: 7
 
   # Comments on pull requests with the CLI builds, except from forks, as their code is untrusted.
   comment-builds:
     needs: build-cross
-    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]'
+    if: ${{ !cancelled() && needs.build-cross.result == 'success' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]' }}
     runs-on: ubuntu-latest
 
     permissions:
+      actions: read
       pull-requests: write
 
     # Runs for one push at a time, so that there is only one comment.
@@ -351,9 +366,9 @@ jobs:
           PR: ${{ github.event.pull_request.number }}
           SHA: ${{ github.event.pull_request.head.sha }}
           RUN_ID: ${{ github.run_id }}
-          URLS: ${{ toJSON(needs.build-cross.outputs) }}
         run: |
           marker='<!-- cli-pr-builds -->'
+          artifacts=$(gh api --paginate "repos/$REPO/actions/runs/$RUN_ID/artifacts" --jq '.artifacts[] | "\(.name) \(.id)"')
           {
             echo "$marker"
             echo "### CLI builds"
@@ -363,7 +378,8 @@ jobs:
             echo '| Platform | Download |'
             echo '| --- | --- |'
             for name in linux-amd64 linux-arm64 darwin-amd64 darwin-arm64 windows-amd64; do
-              echo "| $name | [cli-$name]($(echo "$URLS" | jq -r --arg n "$name" '.[$n]')) |"
+              id=$(awk -v n="cli-$name" '$1 == n { id = $2 } END { print id }' <<<"$artifacts")
+              echo "| $name | [cli-$name](https://github.com/$REPO/actions/runs/$RUN_ID/artifacts/$id) |"
             done
             echo
             echo 'Or download one with the [GitHub CLI](https://cli.github.com/), e.g.:'
@@ -391,49 +407,63 @@ jobs:
             gh api -X POST "repos/$REPO/issues/$PR/comments" -F body=@body.md >/dev/null
           fi
 
+  # The tests are split into shards, which run in parallel jobs.
   integration-test-cross:
     needs: build-cross
+    if: ${{ !cancelled() && needs.build-cross.result == 'success' }}
     strategy:
       fail-fast: false
       matrix:
-        include:
+        platform:
           - os: macos-latest
-            artifact: cli-darwin-arm64
-            executable: upsun
+            target: darwin-arm64
+            ext: ''
           - os: windows-latest
-            artifact: cli-windows-amd64
-            executable: upsun.exe
-    runs-on: ${{ matrix.os }}
+            target: windows-amd64
+            ext: .exe
+        shard: [0, 1]
+    name: integration-test-cross (${{ matrix.platform.os }}, shard ${{ matrix.shard }})
+    runs-on: ${{ matrix.platform.os }}
 
     env:
-      TEST_CLI_PATH: ${{ github.workspace }}/dist/cross/${{ matrix.executable }}
+      TEST_CLI_PATH: ${{ github.workspace }}/dist/cross/upsun${{ matrix.platform.ext }}
+      TESTS_PATH: ${{ github.workspace }}/dist/tests/integration-tests${{ matrix.platform.ext }}
 
     steps:
       - name: Check out repository code
         uses: actions/checkout@v7
 
-      - name: Setup Go
-        uses: actions/setup-go@v7
-        with:
-          go-version-file: ./go.mod
-
       - name: Download CLI
         uses: actions/download-artifact@v8
         with:
-          name: ${{ matrix.artifact }}
+          name: cli-${{ matrix.platform.target }}
           path: dist/cross
 
+      - name: Download integration tests
+        uses: actions/download-artifact@v8
+        with:
+          name: integration-tests-${{ matrix.platform.target }}
+          path: dist/tests
+
       # Artifacts do not keep file permissions.
-      - name: Make the CLI executable
+      - name: Make the executables executable
         if: runner.os != 'Windows'
-        run: chmod +x "$TEST_CLI_PATH"
+        run: chmod +x "$TEST_CLI_PATH" "$TESTS_PATH"
 
       - name: Run integration tests
         shell: bash
-        run: cd integration-tests && go test -count=1 -timeout 30m ./...
+        env:
+          SHARD: ${{ matrix.shard }}
+          SHARDS: 2
+        run: |
+          cd integration-tests
+          tests=$("$TESTS_PATH" -test.list . | grep '^Test' | awk -v n="$SHARDS" -v i="$SHARD" 'NR % n == i' | paste -sd '|' -)
+          "$TESTS_PATH" -test.count=1 -test.parallel 8 -test.timeout 30m -test.run "^($tests)\$"
 
   # Runs Go tests that need Windows: which certificates the embedded PHP trusts, and the auth channel.
   windows-cert-store:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: windows-latest
 
     steps:

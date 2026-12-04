@@ -70,12 +70,7 @@ class EnvironmentPushCommand extends CommandBase
             ->addOption('type', null, InputOption::VALUE_REQUIRED, 'Set the environment type (only used with --activate )')
             ->addOption('no-clone-parent', null, InputOption::VALUE_NONE, "Do not clone the parent branch's data (only used with --activate)")
             ->addOption('deploy-strategy', 's', InputOption::VALUE_REQUIRED, 'Set the deployment strategy, rolling or stopstart (default)');
-        $this->resourcesUtil->addOption(
-            $this->getDefinition(),
-            $this->validResourcesInitOptions,
-            'Set the resources to use for new services: parent, default, minimum, or manual.'
-            . "\n" . 'Currently the default is "default" but this will change to "parent" in future.',
-        );
+        $this->resourcesUtil->addOption($this->getDefinition(), $this->validResourcesInitOptions);
         $this->activityMonitor->addWaitOptions($this->getDefinition());
         $this->selector->addProjectOption($this->getDefinition());
         $this->selector->addEnvironmentOption($this->getDefinition());

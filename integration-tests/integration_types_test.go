@@ -50,7 +50,7 @@ func TestIntegrationAddUpdateTypes(t *testing.T) {
 			wantAdd: `{"type": "gitlab", "project": "group/repo", "token": "gl-token",
 				"base_url": "https://gitlab.example.com", "build_merge_requests": true,
 				"build_wip_merge_requests": false, "merge_requests_clone_parent_data": true,
-				"fetch_branches": false, "prune_branches": false, "environment_init_resources": "parent"}`,
+				"fetch_branches": false, "prune_branches": false}`,
 			update:     []string{"--build-merge-requests", "0", "--resources-init", "default"},
 			wantUpdate: `{"build_merge_requests": false, "environment_init_resources": "default"}`,
 		},
@@ -69,7 +69,7 @@ func TestIntegrationAddUpdateTypes(t *testing.T) {
 			// The repository is split into a project and a repository.
 			wantAdd: `{"type": "bitbucket_server", "url": "https://bitbucket.example.com", "username": "user",
 				"token": "bbs-token", "project": "proj", "repository": "repo", "build_pull_requests": false,
-				"fetch_branches": true, "prune_branches": true, "environment_init_resources": "parent"}`,
+				"fetch_branches": true, "prune_branches": true}`,
 			update:     []string{"--repository", "proj/other", "--bitbucket-url", "https://bitbucket2.example.com"},
 			wantUpdate: `{"project": "proj", "repository": "other", "url": "https://bitbucket2.example.com"}`,
 		},
