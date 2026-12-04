@@ -31,8 +31,11 @@ jobs:
         run: |
           code=true
           if [ -n "$PR" ]; then
-            files=$(gh api --paginate "repos/$REPO/pulls/$PR/files" --jq '.[].filename')
-            grep -qvE '\.md$|^docs/' <<<"$files" || code=false
+            # Old paths of renamed files are checked too. The API lists at most 3000 files.
+            files=$(gh api --paginate "repos/$REPO/pulls/$PR/files" --jq '.[] | .filename, .previous_filename // empty')
+            if [ "$(gh api "repos/$REPO/pulls/$PR" --jq .changed_files)" -lt 3000 ] && ! grep -qvE '\.md$|^docs/' <<<"$files"; then
+              code=false
+            fi
           fi
           echo "code=$code" | tee -a "$GITHUB_OUTPUT"
 
@@ -382,7 +385,7 @@ jobs:
             echo '| Platform | Download |'
             echo '| --- | --- |'
             for name in linux-amd64 linux-arm64 darwin-amd64 darwin-arm64 windows-amd64; do
-              id=$(awk -v n="cli-$name" '$1 == n { print $2 }' <<<"$artifacts")
+              id=$(awk -v n="cli-$name" '$1 == n { id = $2 } END { print id }' <<<"$artifacts")
               echo "| $name | [cli-$name](https://github.com/$REPO/actions/runs/$RUN_ID/artifacts/$id) |"
             done
             echo
