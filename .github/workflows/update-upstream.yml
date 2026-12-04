@@ -20,6 +20,8 @@ env:
 jobs:
   update:
     runs-on: ubuntu-latest
+    # Manual runs from other branches would push their commits to the update branch.
+    if: github.ref_name == github.event.repository.default_branch
     # Holds the credentials of the GitHub App that opens the pull request.
     environment: php-updates
 
@@ -37,8 +39,10 @@ jobs:
       - name: Check for updates
         id: check
         run: |
+          # Built first, as it embeds the mock API, which loads the OpenAPI spec: the new spec may need patches.
+          go build -o "$RUNNER_TEMP/upstream-diff" ./scripts/upstream-diff
           make update-upstream
-          go run ./scripts/upstream-diff "$RUNNER_TEMP/title" "$RUNNER_TEMP/body"
+          "$RUNNER_TEMP/upstream-diff" "$RUNNER_TEMP/title" "$RUNNER_TEMP/body"
           if [[ -f "$RUNNER_TEMP/title" ]]; then
             echo "title=$(cat "$RUNNER_TEMP/title")" >> "$GITHUB_OUTPUT"
             cat "$RUNNER_TEMP/body" >> "$GITHUB_STEP_SUMMARY"
@@ -57,7 +61,7 @@ jobs:
 
       - name: Generate GitHub App token
         id: app-token
-        if: steps.check.outputs.title && !steps.existing.outputs.up_to_date
+        if: steps.check.outputs.title
         uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
         with:
           client-id: ${{ vars.APP_CLIENT_ID }}
@@ -66,7 +70,7 @@ jobs:
           permission-pull-requests: write
 
       # Pushes with the App token, so that CI runs on the pull request.
-      - name: Push and open or update the pull request
+      - name: Push the branch
         if: steps.check.outputs.title && !steps.existing.outputs.up_to_date
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
@@ -81,6 +85,13 @@ jobs:
           git commit -m "$TITLE" -- "${files[@]}"
           git push --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/$BRANCH"
 
+      # Runs even if the branch was up to date, in case an earlier run pushed it without opening the pull request.
+      - name: Open or update the pull request
+        if: steps.check.outputs.title
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          TITLE: ${{ steps.check.outputs.title }}
+        run: |
           pr=$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number')
           if [[ -n "$pr" ]]; then
             gh pr edit "$pr" --title "$TITLE" --body-file "$RUNNER_TEMP/body"

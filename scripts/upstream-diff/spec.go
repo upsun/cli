@@ -57,10 +57,11 @@ func summarizeSpec(oldData, newData []byte) (string, error) {
 	var b strings.Builder
 	b.WriteString("## OpenAPI spec\n\n")
 	if len(served) > 0 {
-		b.WriteString("Operations served by the mock API (tests validate requests and responses against them):\n\n")
+		b.WriteString("Operations served by the mock API's default routes " +
+			"(tests validate requests and responses against them):\n\n")
 		writeLimited(&b, served)
 	} else {
-		b.WriteString("No operations served by the mock API changed.\n\n")
+		b.WriteString("No operations served by the mock API's default routes changed.\n\n")
 	}
 	if len(other) > 0 {
 		var summary []string
@@ -69,7 +70,8 @@ func summarizeSpec(oldData, newData []byte) (string, error) {
 				summary = append(summary, fmt.Sprintf("%d %s", counts[kind], kind))
 			}
 		}
-		fmt.Fprintf(&b, "<details><summary>Other operations (not used in tests): %s</summary>\n\n",
+		fmt.Fprintf(&b, "<details><summary>Other operations (integration tests may add routes for some): "+
+			"%s</summary>\n\n",
 			strings.Join(summary, ", "))
 		writeLimited(&b, other)
 		b.WriteString("</details>\n\n")
@@ -217,7 +219,7 @@ func normalizeRoute(key string) string {
 	return pathParam.ReplaceAllString(strings.TrimSuffix(key, "/"), "{}")
 }
 
-// mockRoutes lists the normalized routes that the mock API serves.
+// mockRoutes lists the normalized routes that the mock API serves by default. Integration tests can add others.
 func mockRoutes() (routes map[string]bool, err error) {
 	// The handler only uses its *testing.T to report failures, e.g. if it cannot load the spec.
 	defer func() {
