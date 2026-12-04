@@ -20,8 +20,9 @@ env:
 jobs:
   update:
     runs-on: ubuntu-latest
-    # Manual runs from other branches would push their commits to the update branch.
-    if: github.ref_name == github.event.repository.default_branch
+    # Manual runs from other branches would push their commits to the update branch. Scheduled runs are always on
+    # the default branch (and their event has no repository).
+    if: github.event_name == 'schedule' || github.ref_name == github.event.repository.default_branch
     # Holds the credentials of the GitHub App that opens the pull request.
     environment: php-updates
 
@@ -52,13 +53,14 @@ jobs:
       # someone else has pushed to it (e.g. a fix to the mock API), so that their commits are not lost.
       - name: Check the existing branch
         id: existing
-        if: steps.check.outputs.title
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           if git fetch --depth=1 origin "$BRANCH" 2>/dev/null; then
-            read -r ahead behind < <(gh api "repos/$GITHUB_REPOSITORY/compare/$GITHUB_SHA...$BRANCH" \
+            # Assigned first, so that the step fails if the request fails.
+            compare=$(gh api "repos/$GITHUB_REPOSITORY/compare/$GITHUB_SHA...$BRANCH" \
               --jq '"\(.ahead_by) \(.behind_by)"')
+            read -r ahead behind <<< "$compare"
             read -ra files <<< "$FILES"
             if (( ahead > 1 )); then
               echo "::warning::$BRANCH has other commits: update it by hand, or delete it"
@@ -109,12 +111,16 @@ jobs:
           fi
 
       # Upstream may have reverted the changes before the pull request was merged.
+      # The branch is kept if it has other commits.
       - name: Close an obsolete pull request
         if: ${{ !steps.check.outputs.title }}
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          EDITED: ${{ steps.existing.outputs.edited }}
         run: |
           pr=$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number')
           if [[ -n "$pr" ]]; then
-            gh pr close "$pr" --delete-branch --comment "Upstream no longer differs from $GITHUB_REF_NAME."
+            delete=(--delete-branch)
+            [[ -n "$EDITED" ]] && delete=()
+            gh pr close "$pr" "${delete[@]}" --comment "Upstream no longer differs from $GITHUB_REF_NAME."
           fi
