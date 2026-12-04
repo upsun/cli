@@ -54,7 +54,11 @@ class EnvironmentBranchCommand extends CommandBase
             ->addOption('no-clone-parent', null, InputOption::VALUE_NONE, "Do not clone the parent environment's data")
             ->addOption('no-checkout', null, InputOption::VALUE_NONE, 'Do not check out the branch locally')
             ->addHiddenOption('dry-run', null, InputOption::VALUE_NONE, 'Dry run: do not create a new environment');
-        $this->resourcesUtil->addOption($this->getDefinition(), $this->validResourcesInitOptions);
+        $this->resourcesUtil->addOption(
+            $this->getDefinition(),
+            $this->validResourcesInitOptions,
+            'If not set, this depends on the environment type: "minimum" for development, "default" for staging, or "parent" for production.',
+        );
         $this->selector->addProjectOption($this->getDefinition());
         $this->selector->addEnvironmentOption($this->getDefinition());
         $this->addCompleter($this->selector);
