@@ -36,7 +36,8 @@ jobs:
           code=true
           if [ -n "$HEAD" ]; then
             files=$(git diff --name-only --no-renames "$BASE...$HEAD")
-            grep -qvE '\.md$|^docs/' <<<"$files" || code=false
+            # Only top-level Markdown files, as others may be embedded (e.g. templates).
+            grep -qvE '^[^/]+\.md$|^docs/' <<<"$files" || code=false
           fi
           echo "code=$code" | tee -a "$GITHUB_OUTPUT"
 

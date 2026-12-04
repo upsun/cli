@@ -173,7 +173,7 @@ The mock API (`pkg/mockapi`) validates each successful request and response agai
 
 `installer_test.go` runs `installer.sh` (raw install method) against a fake GitHub server, using `RELEASES_URL` and `RELEASES_API_URL`, with an environment built from scratch so that real tokens are not used. The `test-installer` workflow and `scripts/test/installer*.sh` test the other install methods with real packages.
 
-CI also runs the integration tests on macOS and Windows, using CLIs and test binaries cross-compiled on Linux (`build-cross`), split into 2 shards per platform. On pull requests that only change Markdown files or `docs/`, the tests are skipped (the `changes` job). PHP coverage runs only on `main`. Skip tests that cannot work on a platform with `t.Skip` and a reason. The legacy CLI writes CRLF line endings on Windows: the `cmdFactory` run helpers convert them to LF.
+CI also runs the integration tests on macOS and Windows, using CLIs and test binaries cross-compiled on Linux (`build-cross`), split into 2 shards per platform. On pull requests that only change top-level Markdown files or `docs/`, the tests are skipped (the `changes` job). PHP coverage runs only on `main`. Skip tests that cannot work on a platform with `t.Skip` and a reason. The legacy CLI writes CRLF line endings on Windows: the `cmdFactory` run helpers convert them to LF.
 
 ### Configuration
 
