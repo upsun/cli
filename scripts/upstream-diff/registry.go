@@ -56,6 +56,8 @@ func classifyRegistry(oldReg, newReg registry.Registry) categories {
 			o, n := oldStatus[v], newStatus[v]
 			switch {
 			case o == n:
+			case o == "" && n == "retired":
+				c.add(&c.retired, t, v)
 			case o == "":
 				warning, err := lint.CheckType(t+":"+v, oldReg, newReg[t].IsRuntime)
 				switch {
@@ -118,7 +120,7 @@ func summarizeRegistry(oldData, newData []byte) (string, error) {
 	}
 	writeList("**Urgent:** new types or versions that the current CLI's `lint` reports as errors:", c.rejected)
 	writeList("New versions that the current CLI's `lint` warns about:", c.warned)
-	writeList("Retired versions (the current CLI's `lint` does not warn about them):", c.retired)
+	writeList("Retired versions (the current CLI's `lint` does not warn about them, or rejects new ones):", c.retired)
 	writeList("Decommissioned versions (the current CLI's `lint` still accepts them):", c.removed)
 	writeList("Other changes:", c.other)
 	if len(c.rejected)+len(c.warned)+len(c.retired)+len(c.removed)+len(c.other) == 0 {

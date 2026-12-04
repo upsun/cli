@@ -19,7 +19,7 @@ func TestClassifyRegistry(t *testing.T) {
 	}
 	newReg := registry.Registry{
 		"php":     img(true, []string{"8.5", "8.4"}, []string{"8.3"}),
-		"redis":   img(false, []string{"7.2", "7.1", "7.0"}, []string{"6.2"}),
+		"redis":   img(false, []string{"7.2", "7.1", "7.0"}, []string{"6.2", "5.0"}),
 		"varnish": img(false, []string{"7.6"}, nil),
 		"valkey":  img(false, []string{"8.0"}, nil),
 	}
@@ -27,7 +27,7 @@ func TestClassifyRegistry(t *testing.T) {
 	c := classifyRegistry(oldReg, newReg)
 	assert.Equal(t, []versionList{{"redis", []string{"7.1"}}, {"valkey", []string{"8.0"}}}, c.rejected)
 	assert.Equal(t, []versionList{{"php", []string{"8.5"}}}, c.warned)
-	assert.Equal(t, []versionList{{"php", []string{"8.3"}}}, c.retired)
+	assert.Equal(t, []versionList{{"php", []string{"8.3"}}, {"redis", []string{"5.0"}}}, c.retired)
 	assert.Equal(t, []versionList{{"php", []string{"8.1"}}, {"redis", []string{"6.0"}}}, c.removed)
 	assert.Empty(t, c.other)
 }

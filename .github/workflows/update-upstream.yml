@@ -48,20 +48,29 @@ jobs:
             cat "$RUNNER_TEMP/body" >> "$GITHUB_STEP_SUMMARY"
           fi
 
-      # Skips pushing again (and re-running CI) if the branch already has this data.
+      # Skips pushing if the branch already has this data on top of this commit (to avoid re-running CI), or if
+      # someone else has pushed to it (e.g. a fix to the mock API), so that their commits are not lost.
       - name: Check the existing branch
         id: existing
         if: steps.check.outputs.title
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          read -ra files <<< "$FILES"
-          if git fetch --depth=1 origin "$BRANCH" 2>/dev/null && git diff --quiet FETCH_HEAD -- "${files[@]}"; then
-            echo "The branch is up to date"
-            echo "up_to_date=true" >> "$GITHUB_OUTPUT"
+          if git fetch --depth=1 origin "$BRANCH" 2>/dev/null; then
+            read -r ahead behind < <(gh api "repos/$GITHUB_REPOSITORY/compare/$GITHUB_SHA...$BRANCH" \
+              --jq '"\(.ahead_by) \(.behind_by)"')
+            read -ra files <<< "$FILES"
+            if (( ahead > 1 )); then
+              echo "::warning::$BRANCH has other commits: update it by hand, or delete it"
+              echo "edited=true" >> "$GITHUB_OUTPUT"
+            elif (( behind == 0 )) && git diff --quiet FETCH_HEAD -- "${files[@]}"; then
+              echo "The branch is up to date"
+              echo "up_to_date=true" >> "$GITHUB_OUTPUT"
+            fi
           fi
 
       - name: Generate GitHub App token
         id: app-token
-        if: steps.check.outputs.title
         uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
         with:
           client-id: ${{ vars.APP_CLIENT_ID }}
@@ -71,7 +80,7 @@ jobs:
 
       # Pushes with the App token, so that CI runs on the pull request.
       - name: Push the branch
-        if: steps.check.outputs.title && !steps.existing.outputs.up_to_date
+        if: steps.check.outputs.title && !steps.existing.outputs.up_to_date && !steps.existing.outputs.edited
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
           APP_SLUG: ${{ steps.app-token.outputs.app-slug }}
@@ -87,7 +96,7 @@ jobs:
 
       # Runs even if the branch was up to date, in case an earlier run pushed it without opening the pull request.
       - name: Open or update the pull request
-        if: steps.check.outputs.title
+        if: steps.check.outputs.title && !steps.existing.outputs.edited
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
           TITLE: ${{ steps.check.outputs.title }}
@@ -97,4 +106,15 @@ jobs:
             gh pr edit "$pr" --title "$TITLE" --body-file "$RUNNER_TEMP/body"
           else
             gh pr create --base "$GITHUB_REF_NAME" --head "$BRANCH" --title "$TITLE" --body-file "$RUNNER_TEMP/body"
+          fi
+
+      # Upstream may have reverted the changes before the pull request was merged.
+      - name: Close an obsolete pull request
+        if: ${{ !steps.check.outputs.title }}
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+        run: |
+          pr=$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number')
+          if [[ -n "$pr" ]]; then
+            gh pr close "$pr" --delete-branch --comment "Upstream no longer differs from $GITHUB_REF_NAME."
           fi
