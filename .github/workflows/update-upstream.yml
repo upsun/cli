@@ -9,6 +9,7 @@ on:
 
 permissions:
   contents: read
+  pull-requests: read
 
 concurrency:
   group: update-upstream
@@ -63,6 +64,12 @@ jobs:
             read -r ahead behind <<< "$compare"
             read -ra files <<< "$FILES"
             if (( ahead > 1 )); then
+              # Its pull request is left open, so that it is visible: without one, nothing would report updates.
+              pr=$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number')
+              if [[ -z "$pr" ]]; then
+                echo "::error::$BRANCH has other commits and no open pull request: open one, or delete the branch"
+                exit 1
+              fi
               echo "::warning::$BRANCH has other commits: update it by hand, or delete it"
               echo "edited=true" >> "$GITHUB_OUTPUT"
             elif (( behind == 0 )) && git diff --quiet FETCH_HEAD -- "${files[@]}"; then
@@ -111,16 +118,13 @@ jobs:
           fi
 
       # Upstream may have reverted the changes before the pull request was merged.
-      # The branch is kept if it has other commits.
+      # A pull request whose branch has other commits is left open for maintainers.
       - name: Close an obsolete pull request
-        if: ${{ !steps.check.outputs.title }}
+        if: ${{ !steps.check.outputs.title && !steps.existing.outputs.edited }}
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
-          EDITED: ${{ steps.existing.outputs.edited }}
         run: |
           pr=$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number')
           if [[ -n "$pr" ]]; then
-            delete=(--delete-branch)
-            [[ -n "$EDITED" ]] && delete=()
-            gh pr close "$pr" "${delete[@]}" --comment "Upstream no longer differs from $GITHUB_REF_NAME."
+            gh pr close "$pr" --delete-branch --comment "Upstream no longer differs from $GITHUB_REF_NAME."
           fi
