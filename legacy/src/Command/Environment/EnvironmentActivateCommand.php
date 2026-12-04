@@ -47,7 +47,11 @@ class EnvironmentActivateCommand extends CommandBase
         $this
             ->addArgument('environment', InputArgument::IS_ARRAY, 'The environment(s) to activate')
             ->addOption('parent', null, InputOption::VALUE_REQUIRED, 'Set a new environment parent before activating');
-        $this->resourcesUtil->addOption($this->getDefinition(), $this->validResourcesInitOptions);
+        $this->resourcesUtil->addOption(
+            $this->getDefinition(),
+            $this->validResourcesInitOptions,
+            'If not set, this depends on the environment type: "minimum" for development, "default" for staging, or "parent" for production.',
+        );
         $this->selector->addProjectOption($this->getDefinition());
         $this->selector->addEnvironmentOption($this->getDefinition());
         $this->addCompleter($this->selector);
