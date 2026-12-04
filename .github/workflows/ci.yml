@@ -11,37 +11,38 @@ permissions:
 
 jobs:
   # Finds whether a pull request changes code, so that tests are skipped for documentation-only changes.
-  # Skipped jobs count as passed for required status checks.
+  # Skipped jobs count as passed for required status checks, so jobs run if this one fails.
   changes:
     runs-on: ubuntu-latest
-
-    permissions:
-      pull-requests: read
 
     outputs:
       code: ${{ steps.check.outputs.code }}
 
     steps:
+      - name: Check out repository code
+        if: github.event_name == 'pull_request'
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          filter: blob:none
+
+      # Compares the commits the run was triggered for. Renames are listed as their old and new paths.
       - name: Check changed files
         id: check
         env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          PR: ${{ github.event.pull_request.number }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
           code=true
-          if [ -n "$PR" ]; then
-            # Old paths of renamed files are checked too. The API lists at most 3000 files.
-            files=$(gh api --paginate "repos/$REPO/pulls/$PR/files" --jq '.[] | .filename, .previous_filename // empty')
-            if [ "$(gh api "repos/$REPO/pulls/$PR" --jq .changed_files)" -lt 3000 ] && ! grep -qvE '\.md$|^docs/' <<<"$files"; then
-              code=false
-            fi
+          if [ -n "$HEAD" ]; then
+            files=$(git diff --name-only --no-renames "$BASE...$HEAD")
+            grep -qvE '\.md$|^docs/' <<<"$files" || code=false
           fi
           echo "code=$code" | tee -a "$GITHUB_OUTPUT"
 
   test:
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-latest
 
     steps:
@@ -80,7 +81,7 @@ jobs:
 
   goreleaser-check:
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-latest
 
     steps:
@@ -135,7 +136,7 @@ jobs:
 
   legacy-php:
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-latest
 
     steps:
@@ -174,7 +175,7 @@ jobs:
 
   integration-test:
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-latest
 
     # The tests run a CLI built for coverage, and record coverage data and command arguments.
@@ -291,7 +292,7 @@ jobs:
   # Each platform is built in its own job, so that the tests can start sooner.
   build-cross:
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     strategy:
       matrix:
         target: [linux-amd64, linux-arm64, darwin-amd64, darwin-arm64, windows-amd64]
@@ -366,7 +367,7 @@ jobs:
         with:
           name: integration-tests-${{ matrix.target }}
           path: dist/tests/${{ matrix.target }}/
-          retention-days: 1
+          retention-days: 7
 
   # Comments on pull requests with the CLI builds, except from forks, as their code is untrusted.
   comment-builds:
@@ -487,7 +488,7 @@ jobs:
   # Runs Go tests that need Windows: which certificates the embedded PHP trusts, and the auth channel.
   windows-cert-store:
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: windows-latest
 
     steps:
