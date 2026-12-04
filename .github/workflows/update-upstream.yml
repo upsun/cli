@@ -50,7 +50,7 @@ jobs:
             cat "$RUNNER_TEMP/body" >> "$GITHUB_STEP_SUMMARY"
           fi
 
-      # Skips pushing if the branch already has this data on top of this commit (to avoid re-running CI), or if
+      # Skips pushing if the branch is only this data on top of this commit (to avoid re-running CI), or if
       # someone else has pushed to it while its pull request is open (e.g. a fix to the mock API), so that their
       # commits are not lost.
       - name: Check the existing branch
@@ -69,7 +69,7 @@ jobs:
             if (( ahead > 1 )) && [[ -n "$pr" ]]; then
               echo "::warning::$BRANCH has other commits: update it by hand, or delete it"
               echo "edited=true" >> "$GITHUB_OUTPUT"
-            elif (( behind == 0 )) && git diff --quiet FETCH_HEAD -- "${files[@]}"; then
+            elif (( ahead == 1 && behind == 0 )) && git diff --quiet FETCH_HEAD -- "${files[@]}"; then
               echo "The branch is up to date"
               echo "up_to_date=true" >> "$GITHUB_OUTPUT"
             fi
