@@ -433,24 +433,23 @@ class ResourcesUtil
      *
      * @param InputDefinition $definition
      * @param string[] $values
-     *   The possible values, with the default as the first element.
-     * @param string $description
+     *   The possible values, with the API's default as the first element.
+     * @param string $defaultNote
+     *   A description of the API's default, if it is not the first value.
      *
      * @return self
      *
      * @see ResourcesUtil::validateResourcesInitInput()
      */
-    public function addOption(InputDefinition $definition, array $values, string $description = ''): self
+    public function addOption(InputDefinition $definition, array $values, string $defaultNote = ''): self
     {
         if (!$this->featureEnabled()) {
             return $this;
         }
-        if ($description === '') {
-            $description = 'Set the resources to use for new services';
-            $description .= ': ' . StringUtil::formatItemList($values);
-            $default = array_shift($values);
-            $description .= ".\n" . sprintf('If not set, "%s" will be used.', $default);
+        if ($defaultNote === '') {
+            $defaultNote = sprintf('If not set, "%s" will be used.', reset($values));
         }
+        $description = 'Set the resources to use for new services: ' . StringUtil::formatItemList($values) . ".\n" . $defaultNote;
         $definition->addOption(new InputOption('resources-init', null, InputOption::VALUE_REQUIRED, $description));
 
         return $this;
