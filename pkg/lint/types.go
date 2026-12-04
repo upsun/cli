@@ -15,7 +15,7 @@ func checkTypes(cfg *config, reg registry.Registry) *Result {
 
 	// check reports an error, or a warning for a retired or newer version, at path.
 	check := func(path, t string, runtime bool) {
-		warning, err := checkType(t, reg, runtime)
+		warning, err := CheckType(t, reg, runtime)
 		if err != nil {
 			result.addError(path, err.Error())
 		} else if warning != "" {
@@ -76,10 +76,10 @@ func checkTypes(cfg *config, reg registry.Registry) *Result {
 	return result
 }
 
-// checkType validates an image type and version. It returns a warning for a
+// CheckType validates an image type and version against reg. It returns a warning for a
 // retired version or an unknown one that could be newer, or an error if the
 // type or version is not allowed.
-func checkType(t string, reg registry.Registry, runtime bool) (string, error) {
+func CheckType(t string, reg registry.Registry, runtime bool) (string, error) {
 	if t == "" {
 		return "", fmt.Errorf("type cannot be empty")
 	}
