@@ -224,7 +224,7 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y bash-completion zsh fish
 
       - name: Run integration tests
-        run: cd integration-tests && go test -count=1 -parallel 16 ./...
+        run: cd integration-tests && go test -count=1 -parallel 8 ./...
 
       - name: Report coverage
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
@@ -274,7 +274,7 @@ jobs:
         run: make php-coverage-cli
 
       - name: Run integration tests
-        run: cd integration-tests && go test -count=1 -parallel 16 ./...
+        run: cd integration-tests && go test -count=1 -parallel 8 ./...
 
       - name: Report coverage
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
@@ -453,7 +453,7 @@ jobs:
 
       - name: Run integration tests
         shell: bash
-        run: cd integration-tests && go test -count=1 -parallel 16 -timeout 30m ./...
+        run: cd integration-tests && go test -count=1 -parallel 8 -timeout 30m ./...
 
   # Runs Go tests that need Windows: which certificates the embedded PHP trusts, and the auth channel.
   windows-cert-store:
