@@ -448,7 +448,6 @@ abstract class IntegrationCommandBase extends CommandBase
                 'optionName' => 'resources-init',
                 'description' => 'The resources to use when initializing a new service',
                 'options' => ['minimum', 'default', 'manual', 'parent'],
-                'default' => 'parent',
                 'required' => false,
                 'avoidQuestion' => true,
             ]),
