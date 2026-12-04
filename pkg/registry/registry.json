@@ -180,6 +180,7 @@
     "runtime": false,
     "versions": {
       "supported": [
+        "9",
         "8"
       ]
     }
@@ -521,6 +522,7 @@
     "runtime": false,
     "versions": {
       "supported": [
+        "4.4",
         "4.3"
       ],
       "retired": [
@@ -640,10 +642,6 @@
         "6.0"
       ],
       "retired": [
-        "7.6",
-        "7.3",
-        "7.2",
-        "7.1",
         "6.3"
       ]
     }
