@@ -343,12 +343,30 @@ jobs:
             -ldflags "-X github.com/upsun/cli/internal/config.Version=$version -X github.com/upsun/cli/internal/legacy.PHPVersion=$php_version" \
             -o dist/cross/$TARGET/upsun$ext ./cmd/platform
 
+      # Compiled here, so that the test jobs need no Go setup.
+      - name: Build integration tests
+        if: matrix.target == 'darwin-arm64' || matrix.target == 'windows-amd64'
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          goos=${TARGET%-*} goarch=${TARGET#*-}
+          ext=; [ "$goos" = windows ] && ext=.exe
+          CGO_ENABLED=0 GOOS=$goos GOARCH=$goarch go test -c -o "dist/tests/$TARGET/integration-tests$ext" ./integration-tests
+
       - name: Upload CLI
         uses: actions/upload-artifact@v7
         with:
           name: cli-${{ matrix.target }}
           path: dist/cross/${{ matrix.target }}/
           retention-days: 7
+
+      - name: Upload integration tests
+        if: matrix.target == 'darwin-arm64' || matrix.target == 'windows-amd64'
+        uses: actions/upload-artifact@v7
+        with:
+          name: integration-tests-${{ matrix.target }}
+          path: dist/tests/${{ matrix.target }}/
+          retention-days: 1
 
   # Comments on pull requests with the CLI builds, except from forks, as their code is untrusted.
   comment-builds:
@@ -422,37 +440,39 @@ jobs:
       matrix:
         platform:
           - os: macos-latest
-            artifact: cli-darwin-arm64
-            executable: upsun
+            target: darwin-arm64
+            ext: ''
           - os: windows-latest
-            artifact: cli-windows-amd64
-            executable: upsun.exe
+            target: windows-amd64
+            ext: .exe
         shard: [0, 1]
     name: integration-test-cross (${{ matrix.platform.os }}, shard ${{ matrix.shard }})
     runs-on: ${{ matrix.platform.os }}
 
     env:
-      TEST_CLI_PATH: ${{ github.workspace }}/dist/cross/${{ matrix.platform.executable }}
+      TEST_CLI_PATH: ${{ github.workspace }}/dist/cross/upsun${{ matrix.platform.ext }}
+      TESTS_PATH: ${{ github.workspace }}/dist/tests/integration-tests${{ matrix.platform.ext }}
 
     steps:
       - name: Check out repository code
         uses: actions/checkout@v7
 
-      - name: Setup Go
-        uses: actions/setup-go@v7
-        with:
-          go-version-file: ./go.mod
-
       - name: Download CLI
         uses: actions/download-artifact@v8
         with:
-          name: ${{ matrix.platform.artifact }}
+          name: cli-${{ matrix.platform.target }}
           path: dist/cross
 
+      - name: Download integration tests
+        uses: actions/download-artifact@v8
+        with:
+          name: integration-tests-${{ matrix.platform.target }}
+          path: dist/tests
+
       # Artifacts do not keep file permissions.
-      - name: Make the CLI executable
+      - name: Make the executables executable
         if: runner.os != 'Windows'
-        run: chmod +x "$TEST_CLI_PATH"
+        run: chmod +x "$TEST_CLI_PATH" "$TESTS_PATH"
 
       - name: Run integration tests
         shell: bash
@@ -461,8 +481,8 @@ jobs:
           SHARDS: 2
         run: |
           cd integration-tests
-          tests=$(go test -list . | grep '^Test' | awk -v n="$SHARDS" -v i="$SHARD" 'NR % n == i' | paste -sd '|' -)
-          go test -count=1 -parallel 8 -timeout 30m -run "^($tests)\$" .
+          tests=$("$TESTS_PATH" -test.list . | grep '^Test' | awk -v n="$SHARDS" -v i="$SHARD" 'NR % n == i' | paste -sd '|' -)
+          "$TESTS_PATH" -test.count=1 -test.parallel 8 -test.timeout 30m -test.run "^($tests)\$"
 
   # Runs Go tests that need Windows: which certificates the embedded PHP trusts, and the auth channel.
   windows-cert-store:
