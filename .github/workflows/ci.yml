@@ -414,22 +414,25 @@ jobs:
             gh api -X POST "repos/$REPO/issues/$PR/comments" -F body=@body.md >/dev/null
           fi
 
+  # The tests are split into shards, which run in parallel jobs.
   integration-test-cross:
     needs: build-cross
     strategy:
       fail-fast: false
       matrix:
-        include:
+        platform:
           - os: macos-latest
             artifact: cli-darwin-arm64
             executable: upsun
           - os: windows-latest
             artifact: cli-windows-amd64
             executable: upsun.exe
-    runs-on: ${{ matrix.os }}
+        shard: [0, 1]
+    name: integration-test-cross (${{ matrix.platform.os }}, shard ${{ matrix.shard }})
+    runs-on: ${{ matrix.platform.os }}
 
     env:
-      TEST_CLI_PATH: ${{ github.workspace }}/dist/cross/${{ matrix.executable }}
+      TEST_CLI_PATH: ${{ github.workspace }}/dist/cross/${{ matrix.platform.executable }}
 
     steps:
       - name: Check out repository code
@@ -443,7 +446,7 @@ jobs:
       - name: Download CLI
         uses: actions/download-artifact@v8
         with:
-          name: ${{ matrix.artifact }}
+          name: ${{ matrix.platform.artifact }}
           path: dist/cross
 
       # Artifacts do not keep file permissions.
@@ -453,7 +456,13 @@ jobs:
 
       - name: Run integration tests
         shell: bash
-        run: cd integration-tests && go test -count=1 -parallel 8 -timeout 30m ./...
+        env:
+          SHARD: ${{ matrix.shard }}
+          SHARDS: 2
+        run: |
+          cd integration-tests
+          tests=$(go test -list . | grep '^Test' | awk -v n="$SHARDS" -v i="$SHARD" 'NR % n == i' | paste -sd '|' -)
+          go test -count=1 -parallel 8 -timeout 30m -run "^($tests)\$" .
 
   # Runs Go tests that need Windows: which certificates the embedded PHP trusts, and the auth channel.
   windows-cert-store:
