@@ -58,7 +58,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if git fetch --depth=1 origin "$BRANCH" 2>/dev/null; then
+          # Exits with 2 only if the branch does not exist: other failures fail the step.
+          status=0
+          git ls-remote --exit-code origin "refs/heads/$BRANCH" > /dev/null || status=$?
+          if (( status != 0 && status != 2 )); then
+            exit "$status"
+          fi
+          if (( status == 0 )); then
+            git fetch --depth=1 origin "$BRANCH"
             # Assigned first, so that the step fails if the request fails.
             compare=$(gh api "repos/$GITHUB_REPOSITORY/compare/$GITHUB_SHA...$BRANCH" \
               --jq '"\(.ahead_by) \(.behind_by)"')

@@ -16,7 +16,7 @@ import (
 
 var httpMethods = []string{"get", "put", "post", "delete", "options", "head", "patch", "trace"}
 
-// operation is an OpenAPI operation, with its path-level parameters.
+// operation is an OpenAPI operation, with its path item's other fields (e.g. parameters).
 type operation struct {
 	key  string // "METHOD /path"
 	node map[string]any
@@ -41,6 +41,7 @@ func summarizeSpec(oldData, newData []byte) (string, error) {
 		return "", err
 	}
 	changes := classifySpec(oldDoc, newDoc, routes)
+	global := globalChanges(oldDoc, newDoc)
 
 	var served, other []string
 	counts := map[string]int{}
@@ -56,6 +57,10 @@ func summarizeSpec(oldData, newData []byte) (string, error) {
 
 	var b strings.Builder
 	b.WriteString("## OpenAPI spec\n\n")
+	if len(global) > 0 {
+		b.WriteString("Parts that apply to all operations:\n\n")
+		writeLimited(&b, global)
+	}
 	if len(served) > 0 {
 		b.WriteString("Operations served by the mock API's default routes " +
 			"(tests validate requests and responses against them):\n\n")
@@ -75,7 +80,7 @@ func summarizeSpec(oldData, newData []byte) (string, error) {
 			strings.Join(summary, ", "))
 		writeLimited(&b, other)
 		b.WriteString("</details>\n\n")
-	} else if len(served) == 0 {
+	} else if len(served) == 0 && len(global) == 0 {
 		b.WriteString("Only parts of the spec that no operation uses changed.\n\n")
 	}
 	return b.String(), nil
@@ -132,19 +137,40 @@ func classifySpec(oldDoc, newDoc map[string]any, routes map[string]bool) []specC
 	return changes
 }
 
+// globalChanges lists changes to the parts of a spec that apply to all operations without a $ref.
+func globalChanges(oldDoc, newDoc map[string]any) []string {
+	pick := func(doc map[string]any) map[string]any {
+		components, _ := doc["components"].(map[string]any)
+		return map[string]any{
+			"security":   doc["security"],
+			"servers":    doc["servers"],
+			"components": map[string]any{"securitySchemes": components["securitySchemes"]},
+		}
+	}
+	var out []string
+	diffJSON(pick(oldDoc), pick(newDoc), "", &out)
+	return out
+}
+
 // operations maps "METHOD /path" to each operation in an OpenAPI document.
 func operations(doc map[string]any) map[string]operation {
 	ops := map[string]operation{}
 	paths, _ := doc["paths"].(map[string]any)
 	for p, item := range paths {
 		itemMap, _ := item.(map[string]any)
+		pathFields := map[string]any{}
+		for k, v := range itemMap {
+			if !slices.Contains(httpMethods, k) {
+				pathFields[k] = v
+			}
+		}
 		for _, m := range httpMethods {
 			op, ok := itemMap[m].(map[string]any)
 			if !ok {
 				continue
 			}
 			key := strings.ToUpper(m) + " " + p
-			ops[key] = operation{key: key, node: map[string]any{"operation": op, "parameters": itemMap["parameters"]}}
+			ops[key] = operation{key: key, node: map[string]any{"operation": op, "path": pathFields}}
 		}
 	}
 	return ops

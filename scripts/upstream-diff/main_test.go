@@ -56,7 +56,7 @@ func TestClassifySpec(t *testing.T) {
 	doc := func(projectFields, ticketDesc string, extraPaths bool) map[string]any {
 		paths := map[string]any{
 			"/projects/{projectId}": map[string]any{"get": response(ref("Project"))},
-			"/tickets":              map[string]any{"get": map[string]any{"description": ticketDesc}},
+			"/tickets":              map[string]any{"get": map[string]any{}, "servers": []any{ticketDesc}},
 			"/regions":              map[string]any{"get": response(ref("Region"))},
 		}
 		if extraPaths {
@@ -82,6 +82,21 @@ func TestClassifySpec(t *testing.T) {
 		{key: "GET /projects/{projectId}/edge", kind: "added"},
 		{key: "GET /tickets", kind: "changed"},
 	}, changes)
+}
+
+func TestGlobalChanges(t *testing.T) {
+	doc := func(scheme string) map[string]any {
+		return map[string]any{
+			"info":       map[string]any{"version": scheme},
+			"security":   []any{map[string]any{"oauth": []any{}}},
+			"components": map[string]any{"securitySchemes": map[string]any{"oauth": map[string]any{"type": scheme}}},
+		}
+	}
+	assert.Empty(t, globalChanges(doc("a"), doc("a")))
+	assert.Equal(t, []string{"changed `/components/securitySchemes/oauth/type`"}, globalChanges(doc("a"), doc("b")))
+	assert.Equal(t, []string{"changed `/servers`"},
+		globalChanges(doc("a"), map[string]any{"servers": []any{"x"}, "security": doc("a")["security"],
+			"components": doc("a")["components"], "info": map[string]any{}}))
 }
 
 func TestNormalizeRoute(t *testing.T) {
