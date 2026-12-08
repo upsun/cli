@@ -60,8 +60,11 @@ func listen(cnf *config.Config, cmd *exec.Cmd, debugLog func(string, ...any)) (n
 	return nil, errors.Join(errs...)
 }
 
-// socketParents returns the directories in which to try to create the socket's directory: the system's temporary
-// directory, the CLI's own (which the legacy CLI needs anyway), then /tmp.
+// socketParents returns the directories in which to try to create the socket's directory: the CLI's temporary
+// directory if it is set in <PREFIX>TMP, XDG_RUNTIME_DIR (which is on a local filesystem), the system's temporary
+// directory, the CLI's default temporary directory (which the legacy CLI needs anyway), then /tmp.
+//
+// A socket on a network filesystem (e.g. NFS) may stop accepting connections shortly after it is created.
 func socketParents(cnf *config.Config) []string {
 	var dirs []string
 	add := func(dir string) {
@@ -70,10 +73,16 @@ func socketParents(cnf *config.Config) []string {
 			dirs = append(dirs, dir)
 		}
 	}
-	add(os.TempDir())
-	if dir, err := cnf.TempDir(); err == nil {
-		add(dir)
+	cliTemp, err := cnf.TempDir()
+	if err != nil {
+		cliTemp = ""
 	}
+	if os.Getenv(cnf.Application.EnvPrefix+"TMP") != "" {
+		add(cliTemp)
+	}
+	add(os.Getenv("XDG_RUNTIME_DIR"))
+	add(os.TempDir())
+	add(cliTemp)
 	add("/tmp")
 	return dirs
 }

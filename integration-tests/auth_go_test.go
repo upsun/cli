@@ -437,7 +437,7 @@ func TestAuthChannel_Terminated(t *testing.T) {
 	t.Cleanup(func() { _ = os.RemoveAll(tmp) })
 
 	f := newGoAuthCommandFactory(t, apiServer.URL, authServer.URL)
-	f.extraEnv = append(f.extraEnv, "TMPDIR="+tmp)
+	f.extraEnv = append(f.extraEnv, "XDG_RUNTIME_DIR="+tmp)
 	cmd := f.buildCommand("auth:info", "id", "--refresh")
 	require.NoError(t, cmd.Start())
 	t.Cleanup(func() {

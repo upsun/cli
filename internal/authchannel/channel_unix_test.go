@@ -33,11 +33,13 @@ func TestListen_LongTempDir(t *testing.T) {
 	require.NoError(t, l.Close())
 }
 
-// TestListen_UnusableTempDir checks that the CLI's temporary directory is used if the system's cannot be.
+// TestListen_UnusableTempDir checks that the CLI's temporary directory is used if the others cannot be.
 func TestListen_UnusableTempDir(t *testing.T) {
+	t.Setenv("XDG_RUNTIME_DIR", filepath.Join(t.TempDir(), "missing"))
 	t.Setenv("TMPDIR", filepath.Join(t.TempDir(), "missing"))
+	t.Setenv("TEST_TMP", "")
 	cliTemp := t.TempDir()
-	t.Setenv("TEST_TMP", cliTemp)
+	t.Setenv("XDG_CACHE_HOME", cliTemp)
 	cmd := &exec.Cmd{}
 	l, err := listen(testConfig(), cmd, noLog)
 	require.NoError(t, err)
@@ -49,6 +51,53 @@ func TestListen_UnusableTempDir(t *testing.T) {
 		}
 	}
 	assert.True(t, strings.HasPrefix(socket, cliTemp+string(filepath.Separator)), "socket: %s", socket)
+}
+
+// TestSocketParents checks the order of the directories in which the socket may be created.
+func TestSocketParents(t *testing.T) {
+	// Socket paths are limited in length, so t.TempDir may be too long.
+	shortDir := func(t *testing.T) string {
+		dir, err := os.MkdirTemp("/tmp", "cli-test-")
+		require.NoError(t, err)
+		t.Cleanup(func() { _ = os.RemoveAll(dir) })
+		return dir
+	}
+	cases := []struct {
+		name    string
+		cliTmp  bool
+		runtime string
+		want    func(cliTmp, cache string) []string
+	}{
+		{
+			name:    "CLI temporary directory set",
+			cliTmp:  true,
+			runtime: "/run/user/1",
+			want:    func(cliTmp, _ string) []string { return []string{cliTmp, "/run/user/1", "/x/tmp", "/tmp"} },
+		},
+		{
+			name:    "runtime directory",
+			runtime: "/run/user/1",
+			want:    func(_, cache string) []string { return []string{"/run/user/1", "/x/tmp", cache, "/tmp"} },
+		},
+		{
+			name: "no runtime directory",
+			want: func(_, cache string) []string { return []string{"/x/tmp", cache, "/tmp"} },
+		},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			cache := shortDir(t)
+			t.Setenv("XDG_CACHE_HOME", cache)
+			t.Setenv("XDG_RUNTIME_DIR", c.runtime)
+			t.Setenv("TMPDIR", "/x/tmp")
+			cliTmp := ""
+			if c.cliTmp {
+				cliTmp = shortDir(t)
+			}
+			t.Setenv("TEST_TMP", cliTmp)
+			assert.Equal(t, c.want(cliTmp, cache), socketParents(testConfig()))
+		})
+	}
 }
 
 // TestRemoveStaleDirs checks that only the directories of channels that are no longer used are removed.
