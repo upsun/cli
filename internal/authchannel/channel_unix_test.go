@@ -39,6 +39,7 @@ func TestListen_UnusableTempDir(t *testing.T) {
 	t.Setenv("TMPDIR", filepath.Join(t.TempDir(), "missing"))
 	t.Setenv("TEST_TMP", "")
 	cliTemp := t.TempDir()
+	t.Setenv("HOME", cliTemp)
 	t.Setenv("XDG_CACHE_HOME", cliTemp)
 	cmd := &exec.Cmd{}
 	l, err := listen(testConfig(), cmd, noLog)
@@ -86,8 +87,11 @@ func TestSocketParents(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			cache := shortDir(t)
-			t.Setenv("XDG_CACHE_HOME", cache)
+			home := shortDir(t)
+			t.Setenv("HOME", home)
+			t.Setenv("XDG_CACHE_HOME", home)
+			cache, err := os.UserCacheDir()
+			require.NoError(t, err)
 			t.Setenv("XDG_RUNTIME_DIR", c.runtime)
 			t.Setenv("TMPDIR", "/x/tmp")
 			cliTmp := ""
@@ -97,6 +101,25 @@ func TestSocketParents(t *testing.T) {
 			t.Setenv("TEST_TMP", cliTmp)
 			assert.Equal(t, c.want(cliTmp, cache), socketParents(testConfig()))
 		})
+	}
+}
+
+// TestListen_SharedParent checks that a world-writable directory without the sticky bit is not used.
+func TestListen_SharedParent(t *testing.T) {
+	shared, err := os.MkdirTemp("/tmp", "cli-test-")
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = os.RemoveAll(shared) })
+	require.NoError(t, os.Chmod(shared, 0o777))
+	t.Setenv("TEST_TMP", "")
+	t.Setenv("XDG_RUNTIME_DIR", shared)
+	cmd := &exec.Cmd{}
+	l, err := listen(testConfig(), cmd, noLog)
+	require.NoError(t, err)
+	defer l.Close()
+	for _, e := range cmd.Env {
+		if v, ok := strings.CutPrefix(e, "TEST_WRAPPER_AUTH_SOCKET="); ok {
+			assert.False(t, strings.HasPrefix(v, shared+string(filepath.Separator)), "socket: %s", v)
+		}
 	}
 }
 

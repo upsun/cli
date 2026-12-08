@@ -35,6 +35,10 @@ func listen(cnf *config.Config, cmd *exec.Cmd, debugLog func(string, ...any)) (n
 	parents := socketParents(cnf)
 	var errs []error
 	for _, parent := range parents {
+		if err := checkParent(parent); err != nil {
+			errs = append(errs, err)
+			continue
+		}
 		dir, err := os.MkdirTemp(parent, dirPrefix+strconv.Itoa(os.Getpid())+"-")
 		if err != nil {
 			errs = append(errs, err)
@@ -85,6 +89,19 @@ func socketParents(cnf *config.Config) []string {
 	add(cliTemp)
 	add("/tmp")
 	return dirs
+}
+
+// checkParent checks that others cannot replace the socket's directory in parent: it must not be world-writable,
+// unless it has the sticky bit (e.g. /tmp).
+func checkParent(parent string) error {
+	info, err := os.Stat(parent)
+	if err != nil {
+		return err
+	}
+	if info.Mode().Perm()&0o002 != 0 && info.Mode()&os.ModeSticky == 0 {
+		return fmt.Errorf("world-writable directory without the sticky bit: %s", parent)
+	}
+	return nil
 }
 
 type unixListener struct {
