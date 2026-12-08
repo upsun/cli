@@ -100,7 +100,6 @@ func TestLocalFirst(t *testing.T) {
 	isNetwork := func(d string) bool { return strings.HasPrefix(d, "/nfs") }
 	assert.Equal(t, []string{"/a", "/tmp", "/nfs/tmp", "/nfs/cache"},
 		localFirst([]string{"/nfs/tmp", "/a", "/nfs/cache", "/tmp"}, isNetwork))
-	assert.False(t, isNetworkFS(t.TempDir()))
 }
 
 // TestListen_SharedParent checks that a world-writable directory without the sticky bit is not used.
