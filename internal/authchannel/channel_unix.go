@@ -65,10 +65,11 @@ func listen(cnf *config.Config, cmd *exec.Cmd, debugLog func(string, ...any)) (n
 }
 
 // socketParents returns the directories in which to try to create the socket's directory: the CLI's temporary
-// directory if it is set in <PREFIX>TMP, XDG_RUNTIME_DIR (which is on a local filesystem), the system's temporary
-// directory, the CLI's default temporary directory (which the legacy CLI needs anyway), then /tmp.
+// directory if it is set in <PREFIX>TMP, the system's temporary directory, the CLI's default temporary directory
+// (which the legacy CLI needs anyway), then /tmp.
 //
-// A socket on a network filesystem (e.g. NFS) may stop accepting connections shortly after it is created.
+// Directories on network filesystems are moved to the end, as a socket on NFS may stop accepting connections shortly
+// after it is created.
 func socketParents(cnf *config.Config) []string {
 	var dirs []string
 	add := func(dir string) {
@@ -84,11 +85,23 @@ func socketParents(cnf *config.Config) []string {
 	if os.Getenv(cnf.Application.EnvPrefix+"TMP") != "" {
 		add(cliTemp)
 	}
-	add(os.Getenv("XDG_RUNTIME_DIR"))
 	add(os.TempDir())
 	add(cliTemp)
 	add("/tmp")
-	return dirs
+	return localFirst(dirs, isNetworkFS)
+}
+
+// localFirst moves the directories for which isNetwork returns true to the end, keeping the order otherwise.
+func localFirst(dirs []string, isNetwork func(string) bool) []string {
+	var local, network []string
+	for _, d := range dirs {
+		if isNetwork(d) {
+			network = append(network, d)
+		} else {
+			local = append(local, d)
+		}
+	}
+	return append(local, network...)
 }
 
 // checkParent checks that others cannot replace the socket's directory in parent: it must not be world-writable,

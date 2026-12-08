@@ -33,9 +33,8 @@ func TestListen_LongTempDir(t *testing.T) {
 	require.NoError(t, l.Close())
 }
 
-// TestListen_UnusableTempDir checks that the CLI's temporary directory is used if the others cannot be.
+// TestListen_UnusableTempDir checks that the CLI's temporary directory is used if the system's cannot be.
 func TestListen_UnusableTempDir(t *testing.T) {
-	t.Setenv("XDG_RUNTIME_DIR", filepath.Join(t.TempDir(), "missing"))
 	t.Setenv("TMPDIR", filepath.Join(t.TempDir(), "missing"))
 	t.Setenv("TEST_TMP", "")
 	cliTemp := t.TempDir()
@@ -64,24 +63,17 @@ func TestSocketParents(t *testing.T) {
 		return dir
 	}
 	cases := []struct {
-		name    string
-		cliTmp  bool
-		runtime string
-		want    func(cliTmp, cache string) []string
+		name   string
+		cliTmp bool
+		want   func(cliTmp, cache string) []string
 	}{
 		{
-			name:    "CLI temporary directory set",
-			cliTmp:  true,
-			runtime: "/run/user/1",
-			want:    func(cliTmp, _ string) []string { return []string{cliTmp, "/run/user/1", "/x/tmp", "/tmp"} },
+			name:   "CLI temporary directory set",
+			cliTmp: true,
+			want:   func(cliTmp, _ string) []string { return []string{cliTmp, "/x/tmp", "/tmp"} },
 		},
 		{
-			name:    "runtime directory",
-			runtime: "/run/user/1",
-			want:    func(_, cache string) []string { return []string{"/run/user/1", "/x/tmp", cache, "/tmp"} },
-		},
-		{
-			name: "no runtime directory",
+			name: "default",
 			want: func(_, cache string) []string { return []string{"/x/tmp", cache, "/tmp"} },
 		},
 	}
@@ -92,7 +84,6 @@ func TestSocketParents(t *testing.T) {
 			t.Setenv("XDG_CACHE_HOME", home)
 			cache, err := os.UserCacheDir()
 			require.NoError(t, err)
-			t.Setenv("XDG_RUNTIME_DIR", c.runtime)
 			t.Setenv("TMPDIR", "/x/tmp")
 			cliTmp := ""
 			if c.cliTmp {
@@ -104,6 +95,14 @@ func TestSocketParents(t *testing.T) {
 	}
 }
 
+// TestLocalFirst checks that directories on network filesystems are moved to the end.
+func TestLocalFirst(t *testing.T) {
+	isNetwork := func(d string) bool { return strings.HasPrefix(d, "/nfs") }
+	assert.Equal(t, []string{"/a", "/tmp", "/nfs/tmp", "/nfs/cache"},
+		localFirst([]string{"/nfs/tmp", "/a", "/nfs/cache", "/tmp"}, isNetwork))
+	assert.False(t, isNetworkFS(t.TempDir()))
+}
+
 // TestListen_SharedParent checks that a world-writable directory without the sticky bit is not used.
 func TestListen_SharedParent(t *testing.T) {
 	shared, err := os.MkdirTemp("/tmp", "cli-test-")
@@ -111,7 +110,7 @@ func TestListen_SharedParent(t *testing.T) {
 	t.Cleanup(func() { _ = os.RemoveAll(shared) })
 	require.NoError(t, os.Chmod(shared, 0o777))
 	t.Setenv("TEST_TMP", "")
-	t.Setenv("XDG_RUNTIME_DIR", shared)
+	t.Setenv("TMPDIR", shared)
 	cmd := &exec.Cmd{}
 	l, err := listen(testConfig(), cmd, noLog)
 	require.NoError(t, err)
