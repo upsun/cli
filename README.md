@@ -54,6 +54,17 @@ nix profile install nixpkgs#upsun
 docker run --rm -it ghcr.io/upsun/cli
 ```
 
+### GitHub Actions
+
+Install the CLI in a workflow with [upsun/setup-cli](https://github.com/upsun/setup-cli), and pass an API token to the steps that need it:
+
+```yaml
+- uses: upsun/setup-cli@v1
+- env:
+    UPSUN_CLI_TOKEN: ${{ secrets.UPSUN_CLI_TOKEN }}
+  run: upsun push --target staging
+```
+
 ### Manual installation
 
 For manual installation, you can also [download the latest binaries](https://github.com/upsun/cli/releases/latest).
