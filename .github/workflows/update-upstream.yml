@@ -1,0 +1,134 @@
+# Opens or updates a pull request when the data embedded from meta.upsun.com changes: the image registry, the Flex
+# config schema, and the API's OpenAPI spec. The body classifies the changes (see scripts/upstream-diff).
+name: Update upstream data
+
+on:
+  schedule:
+    - cron: "0 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: update-upstream
+
+env:
+  BRANCH: automated/update-upstream
+  FILES: pkg/registry/registry.json internal/schema/upsun-config-schema.json pkg/mockapi/openapi.json
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    # Manual runs from other branches would push their commits to the update branch. Scheduled runs are always on
+    # the default branch (and their event has no repository).
+    if: github.event_name == 'schedule' || github.ref_name == github.event.repository.default_branch
+    # Holds the credentials of the GitHub App that opens the pull request.
+    environment: php-updates
+
+    steps:
+      - name: Check out repository code
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Setup Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: ./go.mod
+
+      - name: Check for updates
+        id: check
+        run: |
+          # Built first, as it embeds the mock API, which loads the OpenAPI spec: the new spec may need patches.
+          go build -o "$RUNNER_TEMP/upstream-diff" ./scripts/upstream-diff
+          make update-upstream
+          "$RUNNER_TEMP/upstream-diff" "$RUNNER_TEMP/title" "$RUNNER_TEMP/body"
+          if [[ -f "$RUNNER_TEMP/title" ]]; then
+            echo "title=$(cat "$RUNNER_TEMP/title")" >> "$GITHUB_OUTPUT"
+            cat "$RUNNER_TEMP/body" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      # Skips pushing if the branch is only this data on top of this commit (to avoid re-running CI), or if
+      # someone else has pushed to it while its pull request is open (e.g. a fix to the mock API), so that their
+      # commits are not lost.
+      - name: Check the existing branch
+        id: existing
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Exits with 2 only if the branch does not exist: other failures fail the step.
+          status=0
+          git ls-remote --exit-code origin "refs/heads/$BRANCH" > /dev/null || status=$?
+          if (( status != 0 && status != 2 )); then
+            exit "$status"
+          fi
+          if (( status == 0 )); then
+            git fetch --depth=1 origin "$BRANCH"
+            # Assigned first, so that the step fails if the request fails.
+            compare=$(gh api "repos/$GITHUB_REPOSITORY/compare/$GITHUB_SHA...$BRANCH" \
+              --jq '"\(.ahead_by) \(.behind_by)"')
+            read -r ahead behind <<< "$compare"
+            read -ra files <<< "$FILES"
+            # Other commits only matter while the pull request is open: otherwise they were merged or rejected.
+            pr=$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number')
+            if (( ahead > 1 )) && [[ -n "$pr" ]]; then
+              echo "::warning::$BRANCH has other commits: update it by hand, or delete it"
+              echo "edited=true" >> "$GITHUB_OUTPUT"
+            elif (( ahead == 1 && behind == 0 )) && git diff --quiet FETCH_HEAD -- "${files[@]}"; then
+              echo "The branch is up to date"
+              echo "up_to_date=true" >> "$GITHUB_OUTPUT"
+            fi
+          fi
+
+      - name: Generate GitHub App token
+        id: app-token
+        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        with:
+          client-id: ${{ vars.APP_CLIENT_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      # Pushes with the App token, so that CI runs on the pull request.
+      - name: Push the branch
+        if: steps.check.outputs.title && !steps.existing.outputs.up_to_date && !steps.existing.outputs.edited
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          APP_SLUG: ${{ steps.app-token.outputs.app-slug }}
+          TITLE: ${{ steps.check.outputs.title }}
+        run: |
+          user_id=$(gh api "/users/${APP_SLUG}%5Bbot%5D" --jq .id)
+          git config user.name "${APP_SLUG}[bot]"
+          git config user.email "${user_id}+${APP_SLUG}[bot]@users.noreply.github.com"
+          git switch -c "$BRANCH"
+          read -ra files <<< "$FILES"
+          git commit -m "$TITLE" -- "${files[@]}"
+          git push --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/$BRANCH"
+
+      # Runs even if the branch was up to date, in case an earlier run pushed it without opening the pull request.
+      - name: Open or update the pull request
+        if: steps.check.outputs.title && !steps.existing.outputs.edited
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          TITLE: ${{ steps.check.outputs.title }}
+        run: |
+          pr=$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number')
+          if [[ -n "$pr" ]]; then
+            gh pr edit "$pr" --title "$TITLE" --body-file "$RUNNER_TEMP/body"
+          else
+            gh pr create --base "$GITHUB_REF_NAME" --head "$BRANCH" --title "$TITLE" --body-file "$RUNNER_TEMP/body"
+          fi
+
+      # Upstream may have reverted the changes before the pull request was merged.
+      # A pull request whose branch has other commits is left open for maintainers.
+      - name: Close an obsolete pull request
+        if: ${{ !steps.check.outputs.title && !steps.existing.outputs.edited }}
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+        run: |
+          pr=$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number')
+          if [[ -n "$pr" ]]; then
+            gh pr close "$pr" --delete-branch --comment "Upstream no longer differs from $GITHUB_REF_NAME."
+          fi
