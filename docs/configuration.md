@@ -16,6 +16,8 @@ You can override configuration in the user config file,
 - `UPSUN_CLI_DISABLE_CACHE=1`: disable caching. To clear the cache once, run
   `upsun clear-cache`.
 - `UPSUN_CLI_HOME`: override the home directory, which contains `.upsun-cli`.
+- `UPSUN_CLI_TMP`: the directory in which the CLI creates its temporary
+  directory, `upsun-tmp` (default: the user's cache directory, e.g. `~/.cache`).
 - `UPSUN_CLI_NO_INTERACTION=1`: disable interaction, like `--no-interaction`.
   This skips confirmation questions.
 - `UPSUN_CLI_SESSION_ID`: switch user session (default `default`). See also

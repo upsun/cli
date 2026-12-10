@@ -35,6 +35,10 @@ func listen(cnf *config.Config, cmd *exec.Cmd, debugLog func(string, ...any)) (n
 	parents := socketParents(cnf)
 	var errs []error
 	for _, parent := range parents {
+		if err := checkParent(parent); err != nil {
+			errs = append(errs, err)
+			continue
+		}
 		dir, err := os.MkdirTemp(parent, dirPrefix+strconv.Itoa(os.Getpid())+"-")
 		if err != nil {
 			errs = append(errs, err)
@@ -60,8 +64,12 @@ func listen(cnf *config.Config, cmd *exec.Cmd, debugLog func(string, ...any)) (n
 	return nil, errors.Join(errs...)
 }
 
-// socketParents returns the directories in which to try to create the socket's directory: the system's temporary
-// directory, the CLI's own (which the legacy CLI needs anyway), then /tmp.
+// socketParents returns the directories in which to try to create the socket's directory: the CLI's temporary
+// directory if it is set in <PREFIX>TMP, the system's temporary directory, the CLI's default temporary directory
+// (which the legacy CLI needs anyway), then /tmp.
+//
+// Directories on network filesystems are moved to the end, as a socket on NFS may stop accepting connections shortly
+// after it is created.
 func socketParents(cnf *config.Config) []string {
 	var dirs []string
 	add := func(dir string) {
@@ -70,12 +78,43 @@ func socketParents(cnf *config.Config) []string {
 			dirs = append(dirs, dir)
 		}
 	}
-	add(os.TempDir())
-	if dir, err := cnf.TempDir(); err == nil {
-		add(dir)
+	cliTemp, err := cnf.TempDir()
+	if err != nil {
+		cliTemp = ""
 	}
+	if os.Getenv(cnf.Application.EnvPrefix+"TMP") != "" {
+		add(cliTemp)
+	}
+	add(os.TempDir())
+	add(cliTemp)
 	add("/tmp")
-	return dirs
+	return localFirst(dirs, isNetworkFS)
+}
+
+// localFirst moves the directories for which isNetwork returns true to the end, keeping the order otherwise.
+func localFirst(dirs []string, isNetwork func(string) bool) []string {
+	var local, network []string
+	for _, d := range dirs {
+		if isNetwork(d) {
+			network = append(network, d)
+		} else {
+			local = append(local, d)
+		}
+	}
+	return append(local, network...)
+}
+
+// checkParent checks that others cannot replace the socket's directory in parent: it must not be world-writable,
+// unless it has the sticky bit (e.g. /tmp).
+func checkParent(parent string) error {
+	info, err := os.Stat(parent)
+	if err != nil {
+		return err
+	}
+	if info.Mode().Perm()&0o002 != 0 && info.Mode()&os.ModeSticky == 0 {
+		return fmt.Errorf("world-writable directory without the sticky bit: %s", parent)
+	}
+	return nil
 }
 
 type unixListener struct {
