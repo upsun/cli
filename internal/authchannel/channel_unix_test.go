@@ -36,8 +36,10 @@ func TestListen_LongTempDir(t *testing.T) {
 // TestListen_UnusableTempDir checks that the CLI's temporary directory is used if the system's cannot be.
 func TestListen_UnusableTempDir(t *testing.T) {
 	t.Setenv("TMPDIR", filepath.Join(t.TempDir(), "missing"))
+	t.Setenv("TEST_TMP", "")
 	cliTemp := t.TempDir()
-	t.Setenv("TEST_TMP", cliTemp)
+	t.Setenv("HOME", cliTemp)
+	t.Setenv("XDG_CACHE_HOME", cliTemp)
 	cmd := &exec.Cmd{}
 	l, err := listen(testConfig(), cmd, noLog)
 	require.NoError(t, err)
@@ -49,6 +51,74 @@ func TestListen_UnusableTempDir(t *testing.T) {
 		}
 	}
 	assert.True(t, strings.HasPrefix(socket, cliTemp+string(filepath.Separator)), "socket: %s", socket)
+}
+
+// TestSocketParents checks the order of the directories in which the socket may be created.
+func TestSocketParents(t *testing.T) {
+	// Socket paths are limited in length, so t.TempDir may be too long.
+	shortDir := func(t *testing.T) string {
+		dir, err := os.MkdirTemp("/tmp", "cli-test-")
+		require.NoError(t, err)
+		t.Cleanup(func() { _ = os.RemoveAll(dir) })
+		return dir
+	}
+	cases := []struct {
+		name   string
+		cliTmp bool
+		want   func(cliTmp, cache string) []string
+	}{
+		{
+			name:   "CLI temporary directory set",
+			cliTmp: true,
+			want:   func(cliTmp, _ string) []string { return []string{cliTmp, "/x/tmp", "/tmp"} },
+		},
+		{
+			name: "default",
+			want: func(_, cache string) []string { return []string{"/x/tmp", cache, "/tmp"} },
+		},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			home := shortDir(t)
+			t.Setenv("HOME", home)
+			t.Setenv("XDG_CACHE_HOME", home)
+			cache, err := os.UserCacheDir()
+			require.NoError(t, err)
+			t.Setenv("TMPDIR", "/x/tmp")
+			cliTmp := ""
+			if c.cliTmp {
+				cliTmp = shortDir(t)
+			}
+			t.Setenv("TEST_TMP", cliTmp)
+			assert.Equal(t, c.want(cliTmp, cache), socketParents(testConfig()))
+		})
+	}
+}
+
+// TestLocalFirst checks that directories on network filesystems are moved to the end.
+func TestLocalFirst(t *testing.T) {
+	isNetwork := func(d string) bool { return strings.HasPrefix(d, "/nfs") }
+	assert.Equal(t, []string{"/a", "/tmp", "/nfs/tmp", "/nfs/cache"},
+		localFirst([]string{"/nfs/tmp", "/a", "/nfs/cache", "/tmp"}, isNetwork))
+}
+
+// TestListen_SharedParent checks that a world-writable directory without the sticky bit is not used.
+func TestListen_SharedParent(t *testing.T) {
+	shared, err := os.MkdirTemp("/tmp", "cli-test-")
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = os.RemoveAll(shared) })
+	require.NoError(t, os.Chmod(shared, 0o777))
+	t.Setenv("TEST_TMP", "")
+	t.Setenv("TMPDIR", shared)
+	cmd := &exec.Cmd{}
+	l, err := listen(testConfig(), cmd, noLog)
+	require.NoError(t, err)
+	defer l.Close()
+	for _, e := range cmd.Env {
+		if v, ok := strings.CutPrefix(e, "TEST_WRAPPER_AUTH_SOCKET="); ok {
+			assert.False(t, strings.HasPrefix(v, shared+string(filepath.Separator)), "socket: %s", v)
+		}
+	}
 }
 
 // TestRemoveStaleDirs checks that only the directories of channels that are no longer used are removed.
