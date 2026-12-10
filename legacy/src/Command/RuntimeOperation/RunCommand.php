@@ -126,11 +126,7 @@ class RunCommand extends CommandBase
             }
         }
 
-        if ($appName !== null) {
-            $this->stdErr->writeln(\sprintf('Running operation <info>%s</info> on app <info>%s</info>', $operationName, $appName));
-        } else {
-            $this->stdErr->writeln(\sprintf('Running operation <info>%s</info> on the environment <info>%s</info>', $operationName, $appName));
-        }
+        $this->stdErr->writeln(\sprintf('Running operation <info>%s</info> on app <info>%s</info>', $operationName, $appName));
         if (!$this->questionHelper->confirm('Are you sure you want to continue?')) {
             return 1;
         }
