@@ -49,6 +49,20 @@ jobs:
         with:
           go-version-file: ./go.mod
 
+      # Before anything is built or published, and before the jobs that depend on this one.
+      - name: Check that the tag is not older than the latest release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.tag.outputs.tag }}
+          REPO: ${{ github.repository }}
+        run: |
+          latest=$(gh release view --repo "$REPO" --json tagName --jq .tagName)
+          go build -o "$RUNNER_TEMP/release-tag-check" ./scripts/release-tag-check
+          if ! out=$("$RUNNER_TEMP/release-tag-check" "$TAG" "$latest" 2>&1); then
+            echo "::error::$out"
+            exit 1
+          fi
+
       - name: Setup PHP
         uses: shivammathur/setup-php@v2
         with:
