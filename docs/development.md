@@ -68,6 +68,10 @@ Releases are automated via GitHub Actions. To create a new release:
    ```
 
 3. The [Release workflow](../.github/workflows/release.yml) will automatically:
+   - Check that the tag is a `vMAJOR.MINOR.PATCH` version, optionally with a
+     prerelease suffix, and not older than the latest release
+     (`scripts/release-tag-check`). The latest release's own tag is allowed, to
+     re-run a failed release
    - Build binaries for all platforms
    - Sign packages (APK, DEB, RPM)
    - Upload all artifacts to the draft release (or create one with generated
