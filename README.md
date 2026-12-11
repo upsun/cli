@@ -56,13 +56,17 @@ docker run --rm -it ghcr.io/upsun/cli
 
 ### GitHub Actions
 
-Install the CLI in a workflow with [upsun/setup-cli](https://github.com/upsun/setup-cli), and pass an API token to the steps that need it:
+Install the CLI in a workflow with [upsun/setup-cli](https://github.com/upsun/setup-cli), and pass an API token to the steps that need it. For example, to push to a staging environment:
 
 ```yaml
+- uses: actions/checkout@v7
+  with:
+    fetch-depth: 0 # Pushing a shallow clone may be rejected.
 - uses: upsun/setup-cli@v1
 - env:
     UPSUN_CLI_TOKEN: ${{ secrets.UPSUN_CLI_TOKEN }}
-  run: upsun push --target staging
+    PROJECT_ID: ${{ vars.UPSUN_PROJECT_ID }}
+  run: upsun push --project "$PROJECT_ID" --target staging
 ```
 
 ### Manual installation
