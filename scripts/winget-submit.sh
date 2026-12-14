@@ -36,7 +36,8 @@ manifest_version=1.28.0
 for f in "$dir"/*.yaml; do
   sed -i -E "s/^(# yaml-language-server: .*\.)[0-9]+\.[0-9]+\.[0-9]+(\.schema\.json)$/\1$manifest_version\2/; \
 s/^ManifestVersion: .*/ManifestVersion: $manifest_version/" "$f"
-  if ! grep -qx "ManifestVersion: $manifest_version" "$f"; then
+  if ! grep -qx "ManifestVersion: $manifest_version" "$f" ||
+    ! grep -qE "^# yaml-language-server: .*\.${manifest_version//./\\.}\.schema\.json$" "$f"; then
     echo "Could not set the manifest version in $f" >&2
     exit 1
   fi
