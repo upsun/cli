@@ -20,7 +20,13 @@ The script uses apt, yum, or apk on Linux, or Homebrew on macOS, if available, o
 
 On Windows, install the CLI in WSL with the installer script above.
 
-To install it on Windows itself, use [Scoop](https://scoop.sh/). Scoop needs Git to add a bucket:
+To install it on Windows itself, use [winget](https://learn.microsoft.com/windows/package-manager/winget/):
+
+```console
+winget install Upsun.CLI
+```
+
+Or use [Scoop](https://scoop.sh/), which needs Git to add a bucket:
 
 ```console
 scoop install git
@@ -93,6 +99,7 @@ Upgrade with the tool you installed the CLI with:
 | Method | Command |
 |---|---|
 | Installer script | `curl -fsSL https://raw.githubusercontent.com/upsun/cli/main/installer.sh \| bash` |
+| winget | `winget upgrade Upsun.CLI` |
 | Scoop | `scoop update upsun` |
 | Homebrew | `brew update && brew upgrade upsun/tap/upsun-cli` |
 | npm | `npm install -g upsun@latest` |
