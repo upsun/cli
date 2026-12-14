@@ -31,6 +31,17 @@ if ! grep -qx 'Moniker: upsun' "$locale"; then
   echo "Could not set the moniker in $locale" >&2
   exit 1
 fi
+# GoReleaser writes an older manifest version, which winget-pkgs moderators reject.
+manifest_version=1.28.0
+for f in "$dir"/*.yaml; do
+  sed -i -E "s/^(# yaml-language-server: .*\.)[0-9]+\.[0-9]+\.[0-9]+(\.schema\.json)$/\1$manifest_version\2/; \
+s/^ManifestVersion: .*/ManifestVersion: $manifest_version/" "$f"
+  if ! grep -qx "ManifestVersion: $manifest_version" "$f" ||
+    ! grep -qE "^# yaml-language-server: .*\.${manifest_version//./\\.}\.schema\.json$" "$f"; then
+    echo "Could not set the manifest version in $f" >&2
+    exit 1
+  fi
+done
 # Title formats from the winget-pkgs pull request template.
 if gh api "repos/$upstream/contents/${path%/*}" >/dev/null 2>&1; then
   title="Update: $id to $version"
