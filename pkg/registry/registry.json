@@ -475,7 +475,6 @@
     "runtime": false,
     "versions": {
       "supported": [
-        "19",
         "18",
         "17",
         "16",
@@ -549,10 +548,11 @@
     "versions": {
       "supported": [
         "8.8",
-        "8.0",
-        "7.2"
+        "8.2",
+        "8.0"
       ],
       "legacy": [
+        "7.2",
         "6.2"
       ],
       "retired": [
