@@ -245,12 +245,8 @@ func (m *Manager) ResourceToken(ctx context.Context, resource string) (*Token, e
 		}
 		return nil, fmt.Errorf("failed to exchange the API token: %w", err)
 	}
-	// The token is not stored, so a refresh token would be left valid and unused.
-	if e.RefreshToken != "" {
-		if err := m.OAuth.Revoke(ctx, e.RefreshToken, "refresh_token"); err != nil && m.Stderr != nil {
-			fmt.Fprintf(m.Stderr, "Warning: failed to revoke the refresh token: %s\n", err)
-		}
-	}
+	// The auth server issues no refresh token for this grant. One is not revoked if it does: revoking it would also
+	// revoke the access token (RFC 7009, section 2.1).
 	return &Token{AccessToken: e.AccessToken, Expires: e.Expires}, nil
 }
 

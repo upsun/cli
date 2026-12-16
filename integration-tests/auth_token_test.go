@@ -62,15 +62,12 @@ func TestAuthToken_Resource(t *testing.T) {
 		f := newGoAuthCommandFactory(t, apiServer.URL, authServer.URL)
 		before := authServer.APITokenExchanges()
 		assert.Equal(t, "access-token-1", f.Run("auth:token", "-W"))
-		revokedBefore := len(authServer.RevokedTokens())
 		// The resource token is not stored: each run exchanges the API token, and the normal token is kept.
 		for range 2 {
 			assert.Equal(t, "access-token-1-for-resource", f.Run("auth:token", "-W", "--resource", resource))
 		}
 		assert.Equal(t, "access-token-1", f.Run("auth:token", "-W"))
 		assert.Equal(t, before+3, authServer.APITokenExchanges())
-		// The refresh tokens from the resource exchanges are revoked.
-		assert.Len(t, authServer.RevokedTokens(), revokedBefore+2)
 	})
 
 	t.Run("invalid API token", func(t *testing.T) {
