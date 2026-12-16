@@ -209,6 +209,9 @@ func (m *Manager) Token(ctx context.Context, rejected string) (*Token, error) {
 // ErrResourceNeedsAPIToken is returned when a token for a resource is requested without an API token.
 var ErrResourceNeedsAPIToken = errors.New("an access token for another resource can only be obtained with an API token")
 
+// ErrInvalidAPIToken is returned by ResourceToken when the auth server rejects the API token.
+var ErrInvalidAPIToken = errors.New("the API token is invalid")
+
 // ResourceToken exchanges the API token for an access token bound to a resource (RFC 8707). It is not stored.
 //
 // It is only supported with an API token, set via config or stored by auth:api-token-login: for other logins, the
@@ -237,9 +240,16 @@ func (m *Manager) ResourceToken(ctx context.Context, resource string) (*Token, e
 	if err != nil {
 		var oerr *OAuthError
 		if errors.As(err, &oerr) && isInvalidAPITokenError(oerr) {
-			return nil, &LoginRequiredError{Notice: "The API token is invalid.", HasAPIToken: true}
+			// Not a LoginRequiredError, as a browser login cannot provide a token for a resource.
+			return nil, ErrInvalidAPIToken
 		}
 		return nil, fmt.Errorf("failed to exchange the API token: %w", err)
+	}
+	// The token is not stored, so a refresh token would be left valid and unused.
+	if e.RefreshToken != "" {
+		if err := m.OAuth.Revoke(ctx, e.RefreshToken, "refresh_token"); err != nil && m.Stderr != nil {
+			fmt.Fprintf(m.Stderr, "Warning: failed to revoke the refresh token: %s\n", err)
+		}
 	}
 	return &Token{AccessToken: e.AccessToken, Expires: e.Expires}, nil
 }

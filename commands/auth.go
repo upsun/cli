@@ -460,12 +460,13 @@ func newAuthTokenCommand(cnf *config.Config) *cobra.Command {
 				}
 			}
 			var tok *auth.Token
-			if err := withLogin(cmd, cnf, m, func() (err error) {
-				if resource != "" {
-					tok, err = m.ResourceToken(cmd.Context(), resource)
-				} else {
-					tok, err = m.Token(cmd.Context(), "")
+			if resource != "" {
+				// No login is offered: only an API token can provide a token for a resource.
+				if tok, err = m.ResourceToken(cmd.Context(), resource); err != nil {
+					return err
 				}
+			} else if err := withLogin(cmd, cnf, m, func() (err error) {
+				tok, err = m.Token(cmd.Context(), "")
 				return err
 			}); err != nil {
 				return err
@@ -486,7 +487,9 @@ func newAuthTokenCommand(cnf *config.Config) *cobra.Command {
 	return cmd
 }
 
-// validateResource checks that a resource indicator is an absolute URI without a fragment (RFC 8707, section 2).
+// validateResource checks that a resource indicator is an absolute URL with a host and without a fragment.
+//
+// RFC 8707 (section 2) allows any absolute URI without a fragment, but the auth server also requires a host.
 func validateResource(resource string) error {
 	u, err := url.Parse(resource)
 	if err != nil || !u.IsAbs() || u.Host == "" || u.Fragment != "" || strings.Contains(resource, "#") {
