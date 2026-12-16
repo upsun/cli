@@ -213,6 +213,7 @@ Install-method detection (`internal/install.go`, and `internal/package_repo.go` 
 - winget installs are detected by their path (`\WinGet\Packages\`). A release reaches winget only after Microsoft merges its manifest PR in `microsoft/winget-pkgs`, so for winget installs the background check reads the newest version there (from the GitHub API) instead of the latest GitHub release.
 - The notice is only shown in an interactive terminal, and at most once a week for the same version (`LastNotified` and `NotifiedVersion` in state): a newer version is announced without waiting.
 - `<PREFIX>INSTALL_METHOD` forces the method; `<PREFIX>UPDATES_CHECK=0` disables checks entirely.
+- A CLI run by the legacy CLI (with `<PREFIX>WRAPPED=1`, e.g. `auth:browser-login` for a login prompt) neither checks nor shows the notice: the outer process shows it at exit.
 - With `CLI_CONFIG_FILE` (e.g. a `config:install` shim), the `wrapper.*` keys and the application name, executable and slug come from the embedded config (`Config.Embedded()`), as the binary is the same. The notice is only shown if there is an upgrade command for the install method, as the binary may be a private copy.
 
 See `docs/design/update-message-install-detection.md` for the full design, including the planned Phase 2 (opt-in self-update).

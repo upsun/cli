@@ -55,6 +55,11 @@ got a new release when they happened to upgrade. This revision changes that:
   unless a notice was already shown at the start. The check also detects the
   install method, so that wait is the only delay at exit: if detection takes
   longer, the notice is left for a later run.
+- A CLI process run by the legacy CLI (`<PREFIX>WRAPPED=1`, e.g.
+  `auth:browser-login` for a login prompt) neither checks nor shows a notice,
+  as it would appear in the middle of the outer command's output. The outer
+  process shows it at exit. The conditions in the environment are in
+  `updatesDisabledByEnv` (2026-12-16).
 
 ## Background
 
