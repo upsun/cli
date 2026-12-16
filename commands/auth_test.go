@@ -279,3 +279,27 @@ func TestIsWSL_NotWSL(t *testing.T) {
 	t.Setenv("WSL_INTEROP", "")
 	assert.False(t, isWSL())
 }
+
+func TestValidateResource(t *testing.T) {
+	cases := []struct {
+		resource string
+		valid    bool
+	}{
+		{"https://mcp.example.com/mcp", true},
+		{"https://api.example.com", true},
+		{"mcp.example.com", false},
+		{"/mcp", false},
+		{"https://mcp.example.com/mcp#frag", false},
+		{"https://mcp.example.com/mcp#", false},
+	}
+	for _, c := range cases {
+		t.Run(c.resource, func(t *testing.T) {
+			err := validateResource(c.resource)
+			if c.valid {
+				assert.NoError(t, err)
+			} else {
+				assert.Error(t, err)
+			}
+		})
+	}
+}
