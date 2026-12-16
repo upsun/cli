@@ -150,8 +150,7 @@ func shouldCheckForUpdate(cnf *config.Config) bool {
 	return !isDevVersion(config.Version) &&
 		cnf.Embedded().Wrapper.GitHubRepo != "" &&
 		cnf.Updates.Check &&
-		os.Getenv(cnf.Application.EnvPrefix+"UPDATES_CHECK") != "0" &&
-		!isCI() &&
+		!updatesDisabledByEnv(cnf.Application.EnvPrefix, os.Getenv) &&
 		terminal.IsTerminal(os.Stdout) && terminal.IsTerminal(os.Stderr)
 }
 
@@ -160,10 +159,14 @@ func isDevVersion(v string) bool {
 	return strings.HasPrefix(strings.TrimPrefix(v, "v"), "0.0.0")
 }
 
-func isCI() bool {
-	return os.Getenv("CI") != "" || // GitHub Actions, Travis CI, CircleCI, Cirrus CI, GitLab CI, AppVeyor, CodeShip, dsari
-		os.Getenv("BUILD_NUMBER") != "" || // Jenkins, TeamCity
-		os.Getenv("RUN_ID") != "" // TaskCluster, dsari
+// updatesDisabledByEnv reports whether the environment disables update checks and messages.
+func updatesDisabledByEnv(prefix string, getenv func(string) string) bool {
+	return getenv(prefix+"UPDATES_CHECK") == "0" ||
+		// The CLI is run by the legacy CLI (e.g. for login): the outer process checks and shows the message.
+		getenv(prefix+"WRAPPED") == "1" ||
+		getenv("CI") != "" || // GitHub Actions, Travis CI, CircleCI, Cirrus CI, GitLab CI, AppVeyor, CodeShip, dsari
+		getenv("BUILD_NUMBER") != "" || // Jenkins, TeamCity
+		getenv("RUN_ID") != "" // TaskCluster, dsari
 }
 
 // getLatestReleaseInfo from GitHub

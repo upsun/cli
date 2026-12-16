@@ -163,3 +163,24 @@ func TestIsDevVersion(t *testing.T) {
 		})
 	}
 }
+
+func TestUpdatesDisabledByEnv(t *testing.T) {
+	cases := []struct {
+		name     string
+		env      map[string]string
+		disabled bool
+	}{
+		{"none", nil, false},
+		{"disabled", map[string]string{"TEST_UPDATES_CHECK": "0"}, true},
+		{"enabled", map[string]string{"TEST_UPDATES_CHECK": "1"}, false},
+		{"CI", map[string]string{"CI": "true"}, true},
+		{"Jenkins", map[string]string{"BUILD_NUMBER": "1"}, true},
+		{"run by the legacy CLI", map[string]string{"TEST_WRAPPED": "1"}, true},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			getenv := func(k string) string { return c.env[k] }
+			assert.Equal(t, c.disabled, updatesDisabledByEnv("TEST_", getenv))
+		})
+	}
+}
