@@ -179,8 +179,10 @@ func TestUpdatesDisabledByEnv(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			getenv := func(k string) string { return c.env[k] }
-			assert.Equal(t, c.disabled, updatesDisabledByEnv("TEST_", getenv))
+			for _, k := range []string{"TEST_UPDATES_CHECK", "TEST_WRAPPED", "CI", "BUILD_NUMBER", "RUN_ID"} {
+				t.Setenv(k, c.env[k])
+			}
+			assert.Equal(t, c.disabled, updatesDisabledByEnv("TEST_"))
 		})
 	}
 }
