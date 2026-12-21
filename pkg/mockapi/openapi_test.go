@@ -86,6 +86,21 @@ func TestValidateOpenAPI(t *testing.T) {
 			wantErr: `parameter "order_by"`,
 		},
 		{
+			name: "indexed array query parameters", method: "GET",
+			route: "/projects/{p}/environments/{e}/observability/resources/overview",
+			path: "/projects/p/environments/e/observability/resources/overview?from=1&to=2" +
+				"&types%5B0%5D=cpu&types%5B1%5D=disk&aggs%5B0%5D=avg",
+			resp: `{}`,
+		},
+		{
+			name: "invalid indexed array query parameter", method: "GET",
+			route: "/projects/{p}/environments/{e}/observability/resources/overview",
+			path: "/projects/p/environments/e/observability/resources/overview?from=1&to=2" +
+				"&types%5B0%5D=unknown&aggs%5B0%5D=avg",
+			resp:    `{}`,
+			wantErr: `parameter "types[]"`,
+		},
+		{
 			name: "unknown route", method: "GET", path: "/unknown",
 			resp:    `{}`,
 			wantErr: "no matching operation",

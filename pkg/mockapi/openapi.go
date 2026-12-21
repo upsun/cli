@@ -6,7 +6,9 @@ import (
 	_ "embed"
 	"io"
 	"net/http"
+	"net/url"
 	"path"
+	"regexp"
 	"sync"
 	"testing"
 
@@ -38,7 +40,6 @@ var notInSpec = []string{
 	"GET /projects/*/environments/*/settings",
 	"PATCH /projects/*/environments/*/settings",
 	"POST /projects/*/integrations/*/validate",
-	"GET /projects/*/integrations/*/activities",
 	// The endpoint that says which API owns SSH keys, and the Accounts API's SSH keys, used when it does not exist.
 	"GET /ssh-key-source",
 	"POST /ssh_keys",
@@ -160,12 +161,8 @@ func patchSpec(doc *openapi3.T) { //nolint:funlen // A list of patches.
 		app := schemas["Deployment"].Value.Properties[kind].Value.AdditionalProperties.Schema.Value
 		app.Properties["stack"] = openapi3.NewSchema().NewRef()
 	}
-	// Domains have an ssl property, which adds a certificate when it is written (used by domain:add and domain:update).
-	for _, name := range []string{
-		"ProdDomainStorage", "ReplacementDomainStorage",
-		"ProdDomainStorageCreateInput", "ReplacementDomainStorageCreateInput",
-		"ProdDomainStoragePatch", "ReplacementDomainStoragePatch",
-	} {
+	// A new domain has an ssl property, which adds a certificate (used by domain:add).
+	for _, name := range []string{"ProdDomainStorageCreateInput", "ReplacementDomainStorageCreateInput"} {
 		schemas[name].Value.WithPropertyRef("ssl", object)
 	}
 	// An update can match both variants, as it applies to an existing domain.
@@ -289,11 +286,26 @@ func validateExchange(
 	}
 }
 
+var indexedKey = regexp.MustCompile(`^(.+)\[\d+\]$`)
+
+// unindexQuery renames PHP-style indexed array keys ("types[0]"), as the CLI sends them, to the spec's "types[]".
+func unindexQuery(q url.Values) url.Values {
+	out := url.Values{}
+	for k, v := range q {
+		if m := indexedKey.FindStringSubmatch(k); m != nil {
+			k = m[1] + "[]"
+		}
+		out[k] = append(out[k], v...)
+	}
+	return out
+}
+
 func requestValidationInput(
 	router routers.Router, req *http.Request, body []byte,
 ) (*openapi3filter.RequestValidationInput, error) {
 	vReq := req.Clone(context.Background())
 	vReq.Body = io.NopCloser(bytes.NewReader(body))
+	vReq.URL.RawQuery = unindexQuery(vReq.URL.Query()).Encode()
 	route, pathParams, err := router.FindRoute(vReq)
 	if err != nil {
 		return nil, err
