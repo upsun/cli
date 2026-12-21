@@ -59,11 +59,7 @@ func TestDomainUpdateProjectScope(t *testing.T) {
 			"is_default": false,
 			"created_at": "2024-01-01T00:00:00Z",
 			"updated_at": "2024-01-01T00:00:00Z",
-			"ssl": map[string]any{
-				"key":         "",
-				"certificate": "",
-				"chain":       []any{},
-			},
+			"ssl":        map[string]any{"has_certificate": false},
 			"_links": map[string]any{
 				"self": map[string]string{"href": "/projects/" + projectID + "/domains/example.com"},
 			},
@@ -117,11 +113,7 @@ func TestDomainGetProjectScope(t *testing.T) {
 			"is_default": false,
 			"created_at": "2024-01-01T00:00:00Z",
 			"updated_at": "2024-01-01T00:00:00Z",
-			"ssl": map[string]any{
-				"key":         "",
-				"certificate": "",
-				"chain":       []any{},
-			},
+			"ssl":        map[string]any{"has_certificate": false},
 			"_links": map[string]any{
 				"self": map[string]string{"href": "/projects/" + projectID + "/domains/example.com"},
 			},
