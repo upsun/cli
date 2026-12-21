@@ -40,7 +40,6 @@ var notInSpec = []string{
 	"GET /projects/*/environments/*/settings",
 	"PATCH /projects/*/environments/*/settings",
 	"POST /projects/*/integrations/*/validate",
-	"GET /projects/*/integrations/*/activities",
 	// The endpoint that says which API owns SSH keys, and the Accounts API's SSH keys, used when it does not exist.
 	"GET /ssh-key-source",
 	"POST /ssh_keys",
