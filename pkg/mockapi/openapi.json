@@ -4926,7 +4926,7 @@
           "Blackfire Profiling"
         ],
         "summary": "Get recommendation statistics",
-        "description": "Returns recommendation statistics for the environment, optionally filtered by transaction. Proxied from the Blackfire API. Each recommendation includes the constraint details, occurrence count, and links to the latest profile and documentation.",
+        "description": "Returns recommendation statistics for the environment, optionally\nfiltered by transaction. Proxied from the Blackfire API. Each\nrecommendation includes the constraint details, occurrence count, and\nlinks to the latest profile and documentation.\n\nThe `transaction` filter uses the same transaction name as the profile\nlist (\"List profiling results\"): the `controller-name`\nheader that the Blackfire probe records with each profile, either\ndetected from the framework or set explicitly with the probe's\nset-transaction-name API.\n",
         "operationId": "blackfire_profiles_recommendations",
         "parameters": [
           {
@@ -4974,7 +4974,7 @@
           {
             "name": "transaction",
             "in": "query",
-            "description": "Filter recommendations to a specific transaction name.",
+            "description": "Filter recommendations to a specific transaction name (exact match). Leading and trailing whitespace is not removed, unlike the `transaction` filter of \"List profiling results\".",
             "required": false,
             "schema": {
               "type": "string",
@@ -5318,7 +5318,7 @@
           "Blackfire Profiling"
         ],
         "summary": "List profiling results",
-        "description": "Returns a paginated list of profiles for the environment, optionally filtered by transaction name. Proxied from the Blackfire API.",
+        "description": "Returns a paginated list of profiles for the environment, optionally\nfiltered by transaction name. Proxied from the Blackfire API.\n\nA profile's transaction name is the `controller-name` header that the\nBlackfire probe records with each profile. The probe detects it\nautomatically from the framework's controller or route, or you can set\nit explicitly with `\\BlackfireProbe::setTransactionName()` (PHP) or\n`blackfire.probe.set_transaction_name()` (Python). An explicitly set\nname overrides the detected one.\n\nThe `transaction` filter matches this value exactly, while the `url`\nfilter performs a wildcard search that also covers the transaction\nname. Profiles for which no transaction name was detected or set\ncannot be found with the `transaction` filter.\n",
         "operationId": "blackfire_profiles_list",
         "parameters": [
           {
@@ -5346,7 +5346,7 @@
           {
             "name": "transaction",
             "in": "query",
-            "description": "Filter by transaction name (exact match).",
+            "description": "Filter by transaction name (exact match): the `controller-name` value that the Blackfire probe records with each profile.",
             "required": false,
             "schema": {
               "type": "string",
@@ -10471,54 +10471,6 @@
         "description": "Cancel a single activity as specified by an `id` returned by the\n[Get environment activities list](#tag/Environment-Activity%2Fpaths%2F~1projects~1%7BprojectId%7D~1environments~1%7BenvironmentId%7D~1activities%2Fget)\nendpoint.\n\nPlease note that not all activities are cancelable.\n"
       }
     },
-    "/projects/{projectId}/integrations/{integrationId}/activities/{activityId}/cancel": {
-      "post": {
-        "parameters": [
-          {
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            },
-            "name": "projectId"
-          },
-          {
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            },
-            "name": "integrationId"
-          },
-          {
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            },
-            "name": "activityId"
-          }
-        ],
-        "operationId": "action-projects-integrations-activities-cancel",
-        "responses": {
-          "default": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AcceptedResponse"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "Environment Activity"
-        ],
-        "summary": "Cancel an integration activity",
-        "description": "Cancel a single activity as specified by an `id` returned by the\nGet integration activity log.\n\nPlease note that not all activities are cancelable.\n"
-      }
-    },
     "/projects/{projectId}/environments/{environmentId}/backup": {
       "post": {
         "parameters": [
@@ -13948,6 +13900,142 @@
             }
           }
         }
+      }
+    },
+    "/projects/{projectId}/integrations/{integrationId}/activities": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "name": "projectId"
+          },
+          {
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "name": "integrationId"
+          }
+        ],
+        "operationId": "list-projects-integrations-activities",
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityCollection"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Integration Activity"
+        ],
+        "summary": "Get integration activities",
+        "description": "Get the activity logs for the integration."
+      }
+    },
+    "/projects/{projectId}/integrations/{integrationId}/activities/{activityId}": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "name": "projectId"
+          },
+          {
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "name": "integrationId"
+          },
+          {
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "name": "activityId"
+          }
+        ],
+        "operationId": "get-projects-integrations-activities",
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Activity"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Integration Activity"
+        ],
+        "summary": "Get an integration activity log entry",
+        "description": "Retrieve a single integration activity entry as specified by an\n`id` returned by the Get integration activities list endpoint\n"
+      }
+    },
+    "/projects/{projectId}/integrations/{integrationId}/activities/{activityId}/cancel": {
+      "post": {
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "name": "projectId"
+          },
+          {
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "name": "integrationId"
+          },
+          {
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "name": "activityId"
+          }
+        ],
+        "operationId": "action-projects-integrations-activities-cancel",
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AcceptedResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Integration Activity"
+        ],
+        "summary": "Cancel an integration activity",
+        "description": "Cancel a single activity as specified by an `id` returned by the\nGet integration activity log.\n\nPlease note that not all activities are cancelable.\n"
       }
     },
     "/organizations/{organization_id}/invoices": {
@@ -20878,7 +20966,7 @@
           "Resources"
         ],
         "summary": "Get resource metrics overview",
-        "description": "Returns time-series resource utilization data for all services. Each timestamp includes per-service metrics: CPU (cores), memory (bytes), swap (bytes), pressure indicators (0.0-1.0), and per-mountpoint disk/inode usage. All metrics include statistical aggregations: min, max, avg, stddev, and percentiles (p50, p95-p99). Service names and mountpoint paths are dynamic. Aggregation values are nullable when insufficient data exists.",
+        "description": "Returns time-series resource utilization data for all services. Each timestamp includes per-service metrics for the requested types[] only: CPU (cores), memory (bytes), swap (bytes), pressure indicators (0.0-1.0), and per-mountpoint disk/inode usage. Each usage metric contains only the aggregations requested in aggs[] (min, max, avg, stddev, p50, p95-p99). Each limit contains only max. Service names and mountpoint paths are dynamic. Aggregation values are nullable when insufficient data exists.",
         "operationId": "resources_overview",
         "parameters": [
           {
@@ -20923,6 +21011,57 @@
               "type": "integer",
               "format": "int64",
               "example": 1704153600
+            }
+          },
+          {
+            "name": "aggs[]",
+            "in": "query",
+            "description": "Statistical aggregations to include in the response. Can be specified multiple times. Available values: avg, stddev, max, min, p50, p95, p96, p97, p98, p99. Specify parameter multiple times for multiple values (e.g., ?aggs[]=avg&aggs[]=p50).",
+            "required": true,
+            "style": "form",
+            "explode": true,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "avg",
+                  "stddev",
+                  "max",
+                  "min",
+                  "p50",
+                  "p95",
+                  "p96",
+                  "p97",
+                  "p98",
+                  "p99"
+                ]
+              }
+            }
+          },
+          {
+            "name": "types[]",
+            "in": "query",
+            "description": "Metric types to include in the response. Can be specified multiple times. Available values: cpu, memory, disk, inodes, swap, memory_pressure, cpu_pressure, io_pressure, irq_pressure. Specify parameter multiple times for multiple values (e.g., ?types[]=cpu&types[]=memory).",
+            "required": true,
+            "style": "form",
+            "explode": true,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "cpu",
+                  "memory",
+                  "disk",
+                  "inodes",
+                  "swap",
+                  "memory_pressure",
+                  "cpu_pressure",
+                  "io_pressure",
+                  "irq_pressure"
+                ]
+              }
             }
           },
           {
@@ -21026,7 +21165,7 @@
                             "example": 1704067200
                           },
                           "services": {
-                            "description": "Object with service names as keys (dynamic, e.g., \"app\", \"database\"). Each service contains: cpu_used, cpu_limit, memory_used, memory_limit, swap_used, swap_limit, memory_pressure, cpu_pressure, io_pressure, irq_pressure, and mountpoints. All metrics except limits include min, max, avg, stddev, p50, p95-p99 aggregations (nullable).",
+                            "description": "Object with service names as keys (dynamic, e.g., \"app\", \"database\"). Each service contains only the metrics of the requested types[]: cpu_used, cpu_limit, memory_used, memory_limit, swap_used, swap_limit, memory_pressure, cpu_pressure, io_pressure, irq_pressure, and mountpoints. Usage metrics contain only the aggregations requested in aggs[] (nullable). Limits contain only max.",
                             "type": "object",
                             "example": {
                               "app": {
@@ -21323,7 +21462,7 @@
                             "additionalProperties": {
                               "properties": {
                                 "cpu_used": {
-                                  "description": "CPU usage in cores. Includes statistical aggregations (all nullable): min, max, avg, stddev, p50, p95, p96, p97, p98, p99",
+                                  "description": "CPU usage in cores. Contains only the aggregations requested in aggs[], among: min, max, avg, stddev, p50, p95, p96, p97, p98, p99 (all nullable)",
                                   "properties": {
                                     "min": {
                                       "description": "Minimum CPU cores used",
@@ -21414,7 +21553,7 @@
                                   "additionalProperties": false
                                 },
                                 "memory_used": {
-                                  "description": "Memory usage in bytes. Includes statistical aggregations (all nullable): min, max, avg, stddev, p50, p95, p96, p97, p98, p99",
+                                  "description": "Memory usage in bytes. Contains only the aggregations requested in aggs[], among: min, max, avg, stddev, p50, p95, p96, p97, p98, p99 (all nullable)",
                                   "properties": {
                                     "min": {
                                       "description": "Minimum memory bytes used",
@@ -21505,7 +21644,7 @@
                                   "additionalProperties": false
                                 },
                                 "swap_used": {
-                                  "description": "Swap usage in bytes. Includes statistical aggregations (all nullable): min, max, avg, stddev, p50, p95, p96, p97, p98, p99",
+                                  "description": "Swap usage in bytes. Contains only the aggregations requested in aggs[], among: min, max, avg, stddev, p50, p95, p96, p97, p98, p99 (all nullable)",
                                   "properties": {
                                     "min": {
                                       "description": "Minimum swap bytes used",
@@ -21596,7 +21735,7 @@
                                   "additionalProperties": false
                                 },
                                 "memory_pressure": {
-                                  "description": "Memory pressure stall indicator (0.0-1.0). Includes statistical aggregations (all nullable): min, max, avg, stddev, p50, p95, p96, p97, p98, p99",
+                                  "description": "Memory pressure stall indicator (0.0-1.0). Contains only the aggregations requested in aggs[], among: min, max, avg, stddev, p50, p95, p96, p97, p98, p99 (all nullable)",
                                   "properties": {
                                     "min": {
                                       "type": "number",
@@ -21663,7 +21802,7 @@
                                   "additionalProperties": false
                                 },
                                 "cpu_pressure": {
-                                  "description": "CPU pressure stall indicator (0.0-1.0). Includes statistical aggregations (all nullable): min, max, avg, stddev, p50, p95, p96, p97, p98, p99",
+                                  "description": "CPU pressure stall indicator (0.0-1.0). Contains only the aggregations requested in aggs[], among: min, max, avg, stddev, p50, p95, p96, p97, p98, p99 (all nullable)",
                                   "properties": {
                                     "min": {
                                       "type": "number",
@@ -21730,7 +21869,7 @@
                                   "additionalProperties": false
                                 },
                                 "io_pressure": {
-                                  "description": "I/O pressure stall indicator (0.0-1.0). Includes statistical aggregations (all nullable): min, max, avg, stddev, p50, p95, p96, p97, p98, p99",
+                                  "description": "I/O pressure stall indicator (0.0-1.0). Contains only the aggregations requested in aggs[], among: min, max, avg, stddev, p50, p95, p96, p97, p98, p99 (all nullable)",
                                   "properties": {
                                     "min": {
                                       "type": "number",
@@ -21797,7 +21936,7 @@
                                   "additionalProperties": false
                                 },
                                 "irq_pressure": {
-                                  "description": "IRQ pressure stall indicator (0.0-1.0). Includes statistical aggregations (all nullable): min, max, avg, stddev, p50, p95, p96, p97, p98, p99",
+                                  "description": "IRQ pressure stall indicator (0.0-1.0). Contains only the aggregations requested in aggs[], among: min, max, avg, stddev, p50, p95, p96, p97, p98, p99 (all nullable)",
                                   "properties": {
                                     "min": {
                                       "type": "number",
@@ -21864,12 +22003,12 @@
                                   "additionalProperties": false
                                 },
                                 "mountpoints": {
-                                  "description": "Object with mountpoint paths as keys (dynamic, e.g., \"\", \"/tmp\", \"/mnt\"). Each mountpoint contains: disk_used, disk_limit, inodes_used, inodes_limit. All metrics except limits include min, max, avg, stddev, p50, p95-p99 aggregations (nullable).",
+                                  "description": "Object with mountpoint paths as keys (dynamic, e.g., \"\", \"/tmp\", \"/mnt\"). Each mountpoint contains only the metrics of the requested types[]: disk_used and disk_limit for disk, inodes_used and inodes_limit for inodes. Usage metrics contain only the aggregations requested in aggs[] (nullable). Limits contain only max.",
                                   "type": "object",
                                   "additionalProperties": {
                                     "properties": {
                                       "disk_used": {
-                                        "description": "Disk usage in bytes. Includes statistical aggregations (all nullable): min, max, avg, stddev, p50, p95, p96, p97, p98, p99",
+                                        "description": "Disk usage in bytes. Contains only the aggregations requested in aggs[], among: min, max, avg, stddev, p50, p95, p96, p97, p98, p99 (all nullable)",
                                         "properties": {
                                           "min": {
                                             "description": "Minimum disk bytes used",
@@ -21960,7 +22099,7 @@
                                         "additionalProperties": false
                                       },
                                       "inodes_used": {
-                                        "description": "Inode usage count. Includes statistical aggregations (all nullable): min, max, avg, stddev, p50, p95, p96, p97, p98, p99",
+                                        "description": "Inode usage count. Contains only the aggregations requested in aggs[], among: min, max, avg, stddev, p50, p95, p96, p97, p98, p99 (all nullable)",
                                         "properties": {
                                           "min": {
                                             "description": "Minimum inodes used",
@@ -22245,7 +22384,7 @@
             "name": "aggs[]",
             "in": "query",
             "description": "Statistical aggregations to include in the response. Can be specified multiple times. Available values: avg, stddev, max, min, p50, p95, p96, p97, p98, p99. Specify parameter multiple times for multiple values (e.g., ?aggs[]=avg&aggs[]=p50).",
-            "required": false,
+            "required": true,
             "style": "form",
             "explode": true,
             "schema": {
@@ -22271,7 +22410,7 @@
             "name": "types[]",
             "in": "query",
             "description": "Metric types to include in the response. Can be specified multiple times. Available values: cpu, memory, disk, inodes, swap, memory_pressure, cpu_pressure, io_pressure, irq_pressure. Specify parameter multiple times for multiple values (e.g., ?types[]=cpu&types[]=memory).",
-            "required": false,
+            "required": true,
             "style": "form",
             "explode": true,
             "schema": {
@@ -22370,7 +22509,7 @@
                       ],
                       "properties": {
                         "services": {
-                          "description": "Resource metrics grouped by service name. Service names are dynamic and vary based on customer configuration (e.g., \"admin-pipeline\", \"clickhouse\", \"app\", \"database\"). Each service contains one or more instances with full statistical aggregations for all requested metric types.",
+                          "description": "Resource metrics grouped by service name. Service names are dynamic and vary based on customer configuration (e.g., \"admin-pipeline\", \"clickhouse\", \"app\", \"database\"). Each service contains one or more instances with the metrics of the requested types[] and the aggregations requested in aggs[].",
                           "type": "object",
                           "example": {
                             "app": {
@@ -23280,7 +23419,7 @@
                                   "additionalProperties": false
                                 },
                                 "mountpoints": {
-                                  "description": "Disk usage statistics for filesystem mountpoints. Mountpoint paths are dynamic and vary based on service configuration (e.g., \"\" for root, \"/tmp\", \"/mnt\"). Each mountpoint provides disk and inode usage with statistical aggregations.",
+                                  "description": "Disk usage statistics for filesystem mountpoints. Mountpoint paths are dynamic and vary based on service configuration (e.g., \"\" for root, \"/tmp\", \"/mnt\"). Each mountpoint provides disk usage (types[]=disk) and inode usage (types[]=inodes), with the aggregations requested in aggs[].",
                                   "type": "object",
                                   "additionalProperties": {
                                     "properties": {
@@ -23637,7 +23776,7 @@
             "name": "aggs[]",
             "in": "query",
             "description": "Statistical aggregations to include in the response. Can be specified multiple times. Available values: avg, stddev, max, min, p50, p95, p96, p97, p98, p99. Specify parameter multiple times for multiple values (e.g., ?aggs[]=avg&aggs[]=p50).",
-            "required": false,
+            "required": true,
             "style": "form",
             "explode": true,
             "schema": {
@@ -23663,7 +23802,7 @@
             "name": "types[]",
             "in": "query",
             "description": "Metric types to include in the response. Can be specified multiple times. Available values: cpu, memory, disk, inodes, swap, memory_pressure, cpu_pressure, io_pressure, irq_pressure. Specify parameter multiple times for multiple values (e.g., ?types[]=cpu&types[]=memory).",
-            "required": false,
+            "required": true,
             "style": "form",
             "explode": true,
             "schema": {
@@ -24317,7 +24456,7 @@
                                   "additionalProperties": false
                                 },
                                 "mountpoints": {
-                                  "description": "Disk usage statistics for filesystem mountpoints. Mountpoint paths are dynamic and vary based on service configuration (e.g., \"\" for root, \"/tmp\", \"/mnt\"). Each mountpoint provides disk and inode usage with statistical aggregations.",
+                                  "description": "Disk usage statistics for filesystem mountpoints. Mountpoint paths are dynamic and vary based on service configuration (e.g., \"\" for root, \"/tmp\", \"/mnt\"). Each mountpoint provides disk usage (types[]=disk) and inode usage (types[]=inodes), with the aggregations requested in aggs[].",
                                   "type": "object",
                                   "additionalProperties": {
                                     "properties": {
@@ -29278,6 +29417,16 @@
           "204": {
             "description": "No Content"
           },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "403": {
             "description": "Forbidden",
             "content": {
@@ -31749,7 +31898,7 @@
             "type": "integer",
             "nullable": true,
             "title": "Size of volumes",
-            "description": "Total size of volumes backed up"
+            "description": "Total size of the volumes backed up: as recorded on the backup when measured, null when the size of one of them was not, configured otherwise"
           },
           "size_used": {
             "type": "integer",
@@ -31761,7 +31910,7 @@
             "type": "integer",
             "nullable": true,
             "title": "Size of object storage",
-            "description": "Total object-storage quota configured on webapps at backup time"
+            "description": "Total size of the object storage backed up, None when it could not be measured"
           },
           "deployment": {
             "type": "string",
@@ -33658,6 +33807,830 @@
         ],
         "additionalProperties": false
       },
+      "DeployedProxyRoute": {
+        "type": "object",
+        "properties": {
+          "primary": {
+            "type": "boolean",
+            "nullable": true,
+            "title": "Is primary",
+            "description": "This route is the primary route of the environment"
+          },
+          "id": {
+            "type": "string",
+            "nullable": true,
+            "title": "Route Identifier",
+            "description": "Route Identifier"
+          },
+          "production_url": {
+            "type": "string",
+            "nullable": true,
+            "title": "Production URL",
+            "description": "How this URL route would look on production environment"
+          },
+          "attributes": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Arbitrary attributes",
+            "description": "Arbitrary attributes attached to this resource"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "proxy",
+              "redirect",
+              "upstream"
+            ],
+            "title": "Route type",
+            "description": "Route type"
+          },
+          "tls": {
+            "type": "object",
+            "properties": {
+              "strict_transport_security": {
+                "type": "object",
+                "properties": {
+                  "enabled": {
+                    "type": "boolean",
+                    "nullable": true,
+                    "title": "Is enabled",
+                    "description": "Whether strict transport security is enabled or not"
+                  },
+                  "include_subdomains": {
+                    "type": "boolean",
+                    "nullable": true,
+                    "title": "Is subdomains included",
+                    "description": "Whether the strict transport security policy should include all subdomains"
+                  },
+                  "preload": {
+                    "type": "boolean",
+                    "nullable": true,
+                    "title": "Is strict transport security preloaded",
+                    "description": "Whether the strict transport security policy should be preloaded in browsers"
+                  }
+                },
+                "required": [
+                  "enabled",
+                  "include_subdomains",
+                  "preload"
+                ],
+                "additionalProperties": false,
+                "title": "Strict-Transport-Security options.",
+                "description": ""
+              },
+              "min_version": {
+                "type": "string",
+                "enum": [
+                  "TLSv1.0",
+                  "TLSv1.1",
+                  "TLSv1.2",
+                  "TLSv1.3"
+                ],
+                "nullable": true,
+                "title": "Minimum TLS version",
+                "description": "The minimum TLS version to support."
+              },
+              "client_authentication": {
+                "type": "string",
+                "enum": [
+                  "request",
+                  "require"
+                ],
+                "nullable": true,
+                "title": "Client authentication",
+                "description": "The type of client authentication to request."
+              },
+              "client_certificate_authorities": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "title": "Client certificate authorities",
+                "description": "Certificate authorities to validate the client certificate against. If not specified, a default set of trusted CAs will be used."
+              }
+            },
+            "required": [
+              "strict_transport_security",
+              "min_version",
+              "client_authentication",
+              "client_certificate_authorities"
+            ],
+            "additionalProperties": false,
+            "title": "TLS settings",
+            "description": "TLS settings for the route"
+          },
+          "to": {
+            "type": "string",
+            "title": "Proxy destination",
+            "description": "The destination of the proxy"
+          },
+          "original_url": {
+            "type": "string",
+            "title": "Original URL",
+            "description": "The original URL of the route."
+          },
+          "http_access": {
+            "type": "object",
+            "properties": {
+              "is_enabled": {
+                "type": "boolean",
+                "title": "Is enabled",
+                "description": "Whether http_access control is enabled"
+              },
+              "addresses": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "permission": {
+                      "type": "string",
+                      "enum": [
+                        "allow",
+                        "deny"
+                      ],
+                      "title": "Permission",
+                      "description": ""
+                    },
+                    "address": {
+                      "type": "string",
+                      "title": "Address",
+                      "description": "IP address or CIDR"
+                    }
+                  },
+                  "required": [
+                    "permission",
+                    "address"
+                  ],
+                  "additionalProperties": false
+                },
+                "title": "Address grants",
+                "description": ""
+              },
+              "basic_auth": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "title": "Basic auth grants",
+                "description": ""
+              }
+            },
+            "required": [
+              "is_enabled",
+              "addresses",
+              "basic_auth"
+            ],
+            "additionalProperties": false,
+            "title": "HTTP access permissions",
+            "description": "HTTP access permissions"
+          },
+          "restrict_robots": {
+            "type": "boolean",
+            "title": "restrict_robots",
+            "description": ""
+          }
+        },
+        "required": [
+          "primary",
+          "id",
+          "production_url",
+          "attributes",
+          "type",
+          "tls",
+          "to",
+          "original_url",
+          "http_access",
+          "restrict_robots"
+        ],
+        "additionalProperties": false
+      },
+      "DeployedRedirectRoute": {
+        "type": "object",
+        "properties": {
+          "primary": {
+            "type": "boolean",
+            "nullable": true,
+            "title": "Is primary",
+            "description": "This route is the primary route of the environment"
+          },
+          "id": {
+            "type": "string",
+            "nullable": true,
+            "title": "Route Identifier",
+            "description": "Route Identifier"
+          },
+          "production_url": {
+            "type": "string",
+            "nullable": true,
+            "title": "Production URL",
+            "description": "How this URL route would look on production environment"
+          },
+          "attributes": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Arbitrary attributes",
+            "description": "Arbitrary attributes attached to this resource"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "proxy",
+              "redirect",
+              "upstream"
+            ],
+            "title": "Route type",
+            "description": "Route type"
+          },
+          "tls": {
+            "type": "object",
+            "properties": {
+              "strict_transport_security": {
+                "type": "object",
+                "properties": {
+                  "enabled": {
+                    "type": "boolean",
+                    "nullable": true,
+                    "title": "Is enabled",
+                    "description": "Whether strict transport security is enabled or not"
+                  },
+                  "include_subdomains": {
+                    "type": "boolean",
+                    "nullable": true,
+                    "title": "Is subdomains included",
+                    "description": "Whether the strict transport security policy should include all subdomains"
+                  },
+                  "preload": {
+                    "type": "boolean",
+                    "nullable": true,
+                    "title": "Is strict transport security preloaded",
+                    "description": "Whether the strict transport security policy should be preloaded in browsers"
+                  }
+                },
+                "required": [
+                  "enabled",
+                  "include_subdomains",
+                  "preload"
+                ],
+                "additionalProperties": false,
+                "title": "Strict-Transport-Security options.",
+                "description": ""
+              },
+              "min_version": {
+                "type": "string",
+                "enum": [
+                  "TLSv1.0",
+                  "TLSv1.1",
+                  "TLSv1.2",
+                  "TLSv1.3"
+                ],
+                "nullable": true,
+                "title": "Minimum TLS version",
+                "description": "The minimum TLS version to support."
+              },
+              "client_authentication": {
+                "type": "string",
+                "enum": [
+                  "request",
+                  "require"
+                ],
+                "nullable": true,
+                "title": "Client authentication",
+                "description": "The type of client authentication to request."
+              },
+              "client_certificate_authorities": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "title": "Client certificate authorities",
+                "description": "Certificate authorities to validate the client certificate against. If not specified, a default set of trusted CAs will be used."
+              }
+            },
+            "required": [
+              "strict_transport_security",
+              "min_version",
+              "client_authentication",
+              "client_certificate_authorities"
+            ],
+            "additionalProperties": false,
+            "title": "TLS settings",
+            "description": "TLS settings for the route"
+          },
+          "to": {
+            "type": "string",
+            "title": "Redirect destination",
+            "description": "The destination of the proxy"
+          },
+          "redirects": {
+            "type": "object",
+            "properties": {
+              "expires": {
+                "type": "string",
+                "title": "Expires",
+                "description": "The amount of time, in seconds, to cache the redirects"
+              },
+              "paths": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "object",
+                  "properties": {
+                    "regexp": {
+                      "type": "boolean",
+                      "title": "Is regexp",
+                      "description": "Whether the path is a regular expression."
+                    },
+                    "to": {
+                      "type": "string",
+                      "title": "Redirect URL",
+                      "description": "The URL to redirect to."
+                    },
+                    "prefix": {
+                      "type": "boolean",
+                      "nullable": true,
+                      "title": "Is prefix",
+                      "description": "Whether to redirect all the paths that start with the path."
+                    },
+                    "append_suffix": {
+                      "type": "boolean",
+                      "nullable": true,
+                      "title": "Append suffix",
+                      "description": "Whether to append the incoming suffix to the redirected URL."
+                    },
+                    "code": {
+                      "type": "integer",
+                      "enum": [
+                        301,
+                        302,
+                        307,
+                        308
+                      ],
+                      "title": "Redirect code",
+                      "description": "The redirect code to use."
+                    },
+                    "expires": {
+                      "type": "string",
+                      "nullable": true,
+                      "title": "Expires",
+                      "description": "The amount of time, in seconds, to cache the redirects."
+                    }
+                  },
+                  "required": [
+                    "regexp",
+                    "to",
+                    "prefix",
+                    "append_suffix",
+                    "code",
+                    "expires"
+                  ],
+                  "additionalProperties": false
+                },
+                "title": "Path",
+                "description": "The paths to redirect"
+              }
+            },
+            "required": [
+              "expires",
+              "paths"
+            ],
+            "additionalProperties": false,
+            "title": "Redirect configuration",
+            "description": "The configuration of the redirects"
+          },
+          "original_url": {
+            "type": "string",
+            "title": "Original URL",
+            "description": "The original URL of the route."
+          },
+          "http_access": {
+            "type": "object",
+            "properties": {
+              "is_enabled": {
+                "type": "boolean",
+                "title": "Is enabled",
+                "description": "Whether http_access control is enabled"
+              },
+              "addresses": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "permission": {
+                      "type": "string",
+                      "enum": [
+                        "allow",
+                        "deny"
+                      ],
+                      "title": "Permission",
+                      "description": ""
+                    },
+                    "address": {
+                      "type": "string",
+                      "title": "Address",
+                      "description": "IP address or CIDR"
+                    }
+                  },
+                  "required": [
+                    "permission",
+                    "address"
+                  ],
+                  "additionalProperties": false
+                },
+                "title": "Address grants",
+                "description": ""
+              },
+              "basic_auth": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "title": "Basic auth grants",
+                "description": ""
+              }
+            },
+            "required": [
+              "is_enabled",
+              "addresses",
+              "basic_auth"
+            ],
+            "additionalProperties": false,
+            "title": "HTTP access permissions",
+            "description": "HTTP access permissions"
+          },
+          "restrict_robots": {
+            "type": "boolean",
+            "title": "restrict_robots",
+            "description": ""
+          }
+        },
+        "required": [
+          "primary",
+          "id",
+          "production_url",
+          "attributes",
+          "type",
+          "tls",
+          "to",
+          "redirects",
+          "original_url",
+          "http_access",
+          "restrict_robots"
+        ],
+        "additionalProperties": false
+      },
+      "DeployedUpstreamRoute": {
+        "type": "object",
+        "properties": {
+          "primary": {
+            "type": "boolean",
+            "nullable": true,
+            "title": "Is primary",
+            "description": "This route is the primary route of the environment"
+          },
+          "id": {
+            "type": "string",
+            "nullable": true,
+            "title": "Route Identifier",
+            "description": "Route Identifier"
+          },
+          "production_url": {
+            "type": "string",
+            "nullable": true,
+            "title": "Production URL",
+            "description": "How this URL route would look on production environment"
+          },
+          "attributes": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Arbitrary attributes",
+            "description": "Arbitrary attributes attached to this resource"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "proxy",
+              "redirect",
+              "upstream"
+            ],
+            "title": "Route type",
+            "description": "Route type"
+          },
+          "tls": {
+            "type": "object",
+            "properties": {
+              "strict_transport_security": {
+                "type": "object",
+                "properties": {
+                  "enabled": {
+                    "type": "boolean",
+                    "nullable": true,
+                    "title": "Is enabled",
+                    "description": "Whether strict transport security is enabled or not"
+                  },
+                  "include_subdomains": {
+                    "type": "boolean",
+                    "nullable": true,
+                    "title": "Is subdomains included",
+                    "description": "Whether the strict transport security policy should include all subdomains"
+                  },
+                  "preload": {
+                    "type": "boolean",
+                    "nullable": true,
+                    "title": "Is strict transport security preloaded",
+                    "description": "Whether the strict transport security policy should be preloaded in browsers"
+                  }
+                },
+                "required": [
+                  "enabled",
+                  "include_subdomains",
+                  "preload"
+                ],
+                "additionalProperties": false,
+                "title": "Strict-Transport-Security options.",
+                "description": ""
+              },
+              "min_version": {
+                "type": "string",
+                "enum": [
+                  "TLSv1.0",
+                  "TLSv1.1",
+                  "TLSv1.2",
+                  "TLSv1.3"
+                ],
+                "nullable": true,
+                "title": "Minimum TLS version",
+                "description": "The minimum TLS version to support."
+              },
+              "client_authentication": {
+                "type": "string",
+                "enum": [
+                  "request",
+                  "require"
+                ],
+                "nullable": true,
+                "title": "Client authentication",
+                "description": "The type of client authentication to request."
+              },
+              "client_certificate_authorities": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "title": "Client certificate authorities",
+                "description": "Certificate authorities to validate the client certificate against. If not specified, a default set of trusted CAs will be used."
+              }
+            },
+            "required": [
+              "strict_transport_security",
+              "min_version",
+              "client_authentication",
+              "client_certificate_authorities"
+            ],
+            "additionalProperties": false,
+            "title": "TLS settings",
+            "description": "TLS settings for the route"
+          },
+          "cache": {
+            "type": "object",
+            "properties": {
+              "enabled": {
+                "type": "boolean",
+                "title": "Is enabled",
+                "description": "Whether the cache is enabled."
+              },
+              "default_ttl": {
+                "type": "integer",
+                "title": "Default TTL",
+                "description": "The TTL to apply when the response doesn't specify one. Only applies to static files."
+              },
+              "cookies": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "title": "Cookies",
+                "description": "The cookies to take into account for the cache key."
+              },
+              "headers": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "title": "Headers",
+                "description": "The headers to take into account for the cache key."
+              }
+            },
+            "required": [
+              "enabled",
+              "default_ttl",
+              "cookies",
+              "headers"
+            ],
+            "additionalProperties": false,
+            "title": "Cache configuration",
+            "description": "Cache configuration"
+          },
+          "ssi": {
+            "type": "object",
+            "properties": {
+              "enabled": {
+                "type": "boolean",
+                "title": "Is enabled",
+                "description": "Whether SSI include is enabled."
+              }
+            },
+            "required": [
+              "enabled"
+            ],
+            "additionalProperties": false,
+            "title": "SSI configuration",
+            "description": "Server-Side Include configuration"
+          },
+          "upstream": {
+            "type": "string",
+            "title": "Upstream",
+            "description": "The upstream to use for this route"
+          },
+          "redirects": {
+            "type": "object",
+            "properties": {
+              "expires": {
+                "type": "string",
+                "title": "Expires",
+                "description": "The amount of time, in seconds, to cache the redirects"
+              },
+              "paths": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "object",
+                  "properties": {
+                    "regexp": {
+                      "type": "boolean",
+                      "title": "Is regexp",
+                      "description": "Whether the path is a regular expression."
+                    },
+                    "to": {
+                      "type": "string",
+                      "title": "Redirect URL",
+                      "description": "The URL to redirect to."
+                    },
+                    "prefix": {
+                      "type": "boolean",
+                      "nullable": true,
+                      "title": "Is prefix",
+                      "description": "Whether to redirect all the paths that start with the path."
+                    },
+                    "append_suffix": {
+                      "type": "boolean",
+                      "nullable": true,
+                      "title": "Append suffix",
+                      "description": "Whether to append the incoming suffix to the redirected URL."
+                    },
+                    "code": {
+                      "type": "integer",
+                      "enum": [
+                        301,
+                        302,
+                        307,
+                        308
+                      ],
+                      "title": "Redirect code",
+                      "description": "The redirect code to use."
+                    },
+                    "expires": {
+                      "type": "string",
+                      "nullable": true,
+                      "title": "Expires",
+                      "description": "The amount of time, in seconds, to cache the redirects."
+                    }
+                  },
+                  "required": [
+                    "regexp",
+                    "to",
+                    "prefix",
+                    "append_suffix",
+                    "code",
+                    "expires"
+                  ],
+                  "additionalProperties": false
+                },
+                "title": "Path",
+                "description": "The paths to redirect"
+              }
+            },
+            "required": [
+              "expires",
+              "paths"
+            ],
+            "additionalProperties": false,
+            "title": "Redirect configuration",
+            "description": "The configuration of the redirects"
+          },
+          "sticky": {
+            "type": "object",
+            "properties": {
+              "enabled": {
+                "type": "boolean",
+                "title": "Is enabled",
+                "description": "Whether sticky routing is enabled."
+              }
+            },
+            "required": [
+              "enabled"
+            ],
+            "additionalProperties": false,
+            "title": "Sticky configuration",
+            "description": "Sticky routing configuration"
+          },
+          "original_url": {
+            "type": "string",
+            "title": "Original URL",
+            "description": "The original URL of the route."
+          },
+          "http_access": {
+            "type": "object",
+            "properties": {
+              "is_enabled": {
+                "type": "boolean",
+                "title": "Is enabled",
+                "description": "Whether http_access control is enabled"
+              },
+              "addresses": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "permission": {
+                      "type": "string",
+                      "enum": [
+                        "allow",
+                        "deny"
+                      ],
+                      "title": "Permission",
+                      "description": ""
+                    },
+                    "address": {
+                      "type": "string",
+                      "title": "Address",
+                      "description": "IP address or CIDR"
+                    }
+                  },
+                  "required": [
+                    "permission",
+                    "address"
+                  ],
+                  "additionalProperties": false
+                },
+                "title": "Address grants",
+                "description": ""
+              },
+              "basic_auth": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "title": "Basic auth grants",
+                "description": ""
+              }
+            },
+            "required": [
+              "is_enabled",
+              "addresses",
+              "basic_auth"
+            ],
+            "additionalProperties": false,
+            "title": "HTTP access permissions",
+            "description": "HTTP access permissions"
+          },
+          "restrict_robots": {
+            "type": "boolean",
+            "title": "restrict_robots",
+            "description": ""
+          }
+        },
+        "required": [
+          "primary",
+          "id",
+          "production_url",
+          "attributes",
+          "type",
+          "tls",
+          "cache",
+          "ssi",
+          "upstream",
+          "redirects",
+          "sticky",
+          "original_url",
+          "http_access",
+          "restrict_robots"
+        ],
+        "additionalProperties": false
+      },
       "Deployment": {
         "type": "object",
         "properties": {
@@ -33807,6 +34780,22 @@
             "additionalProperties": false,
             "title": "Environment info",
             "description": "The environment information"
+          },
+          "edge_info": {
+            "type": "object",
+            "properties": {
+              "enabled": {
+                "type": "boolean",
+                "title": "Enabled",
+                "description": "Whether a third-party edge was active for the environment when the deployment was built"
+              }
+            },
+            "required": [
+              "enabled"
+            ],
+            "additionalProperties": false,
+            "title": "Edge info",
+            "description": "The third-party edge information"
           },
           "deployment_target": {
             "type": "string",
@@ -34600,20 +35589,20 @@
               "discriminator": {
                 "propertyName": "type",
                 "mapping": {
-                  "proxy": "#/components/schemas/ProxyRoute",
-                  "redirect": "#/components/schemas/RedirectRoute",
-                  "upstream": "#/components/schemas/UpstreamRoute"
+                  "proxy": "#/components/schemas/DeployedProxyRoute",
+                  "redirect": "#/components/schemas/DeployedRedirectRoute",
+                  "upstream": "#/components/schemas/DeployedUpstreamRoute"
                 }
               },
               "oneOf": [
                 {
-                  "$ref": "#/components/schemas/ProxyRoute"
+                  "$ref": "#/components/schemas/DeployedProxyRoute"
                 },
                 {
-                  "$ref": "#/components/schemas/RedirectRoute"
+                  "$ref": "#/components/schemas/DeployedRedirectRoute"
                 },
                 {
-                  "$ref": "#/components/schemas/UpstreamRoute"
+                  "$ref": "#/components/schemas/DeployedUpstreamRoute"
                 }
               ]
             },
@@ -36775,16 +37764,16 @@
         "discriminator": {
           "propertyName": "type",
           "mapping": {
-            "production": "#/components/schemas/ProdDomainStorage",
-            "replacement": "#/components/schemas/ReplacementDomainStorage"
+            "production": "#/components/schemas/ProdDomain",
+            "replacement": "#/components/schemas/ReplacementDomain"
           }
         },
         "oneOf": [
           {
-            "$ref": "#/components/schemas/ProdDomainStorage"
+            "$ref": "#/components/schemas/ProdDomain"
           },
           {
-            "$ref": "#/components/schemas/ReplacementDomainStorage"
+            "$ref": "#/components/schemas/ReplacementDomain"
           }
         ]
       },
@@ -36814,19 +37803,13 @@
             "type": "string",
             "title": "Domain name",
             "description": "The claimed domain name"
-          },
-          "count": {
-            "type": "integer",
-            "title": "Claim count",
-            "description": "Number of domains using this claim"
           }
         },
         "required": [
           "id",
           "created_at",
           "updated_at",
-          "name",
-          "count"
+          "name"
         ],
         "additionalProperties": false
       },
@@ -36863,10 +37846,10 @@
       "DomainPatch": {
         "oneOf": [
           {
-            "$ref": "#/components/schemas/ProdDomainStoragePatch"
+            "$ref": "#/components/schemas/ProdDomainPatch"
           },
           {
-            "$ref": "#/components/schemas/ReplacementDomainStoragePatch"
+            "$ref": "#/components/schemas/ReplacementDomainPatch"
           }
         ]
       },
@@ -37853,6 +38836,11 @@
             "title": "Has deployment",
             "description": "Whether this environment had a successful deployment"
           },
+          "edge_active": {
+            "type": "boolean",
+            "title": "Edge active",
+            "description": "Whether the current deployment of the environment is served through the third-party edge. Unlike settings.edge.enabled, it changes only once a change of the setting is applied, by the next deployment"
+          },
           "supports_restrict_robots": {
             "type": "boolean",
             "title": "Supports restrict_robots",
@@ -37896,6 +38884,7 @@
           "has_code",
           "merge_info",
           "has_deployment",
+          "edge_active",
           "supports_restrict_robots"
         ],
         "additionalProperties": false
@@ -41021,13 +42010,13 @@
         ],
         "additionalProperties": false
       },
-      "ProdDomainStorage": {
+      "ProdDomain": {
         "type": "object",
         "properties": {
           "id": {
             "type": "string",
-            "title": "ProdDomainStorage Identifier",
-            "description": "The identifier of ProdDomainStorage"
+            "title": "ProdDomain Identifier",
+            "description": "The identifier of ProdDomain"
           },
           "created_at": {
             "type": "string",
@@ -41071,6 +42060,178 @@
             "title": "Arbitrary attributes",
             "description": "Arbitrary attributes attached to this resource"
           },
+          "ssl": {
+            "type": "object",
+            "properties": {
+              "has_certificate": {
+                "type": "boolean",
+                "title": "Has Certificate",
+                "description": "Domain has a valid certificate"
+              },
+              "ca": {
+                "type": "string",
+                "title": "Certificate Authority",
+                "description": "The certificate authority declared in the certificate"
+              },
+              "expires_on": {
+                "type": "string",
+                "format": "date-time",
+                "title": "Expiration Timestamp",
+                "description": "The expiration timestamp declared in the certificate"
+              },
+              "certificate": {
+                "type": "string",
+                "title": "Certificate",
+                "description": "The PEM-encoded certificate"
+              }
+            },
+            "additionalProperties": false,
+            "title": "SSL",
+            "description": "The SSL information for the domain"
+          },
+          "edge": {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "title": "Status",
+                "description": "The status of the domain at the edge: active, pending or error, not_deployed while the edge does not know the domain yet, or unknown when the edge could not be read"
+              },
+              "reason": {
+                "type": "string",
+                "nullable": true,
+                "title": "Reason",
+                "description": "Why the domain is not active at the edge"
+              },
+              "message": {
+                "type": "string",
+                "nullable": true,
+                "title": "Message",
+                "description": "Details about the status, from the edge"
+              },
+              "certificates": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "title": "Type",
+                      "description": "Who supplied the certificate: managed or provided"
+                    },
+                    "authority": {
+                      "type": "string",
+                      "nullable": true,
+                      "title": "Authority",
+                      "description": "The authority that issued a managed certificate"
+                    },
+                    "name": {
+                      "type": "string",
+                      "nullable": true,
+                      "title": "Name",
+                      "description": "The ID of the custom certificate a provided one comes from"
+                    },
+                    "expires_on": {
+                      "type": "string",
+                      "nullable": true,
+                      "title": "Expiration date",
+                      "description": "The expiration date the edge reports"
+                    },
+                    "fingerprint_sha256": {
+                      "type": "string",
+                      "title": "SHA-256 fingerprint",
+                      "description": "The lowercase hex SHA-256 fingerprint of the certificate"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "authority",
+                    "name",
+                    "expires_on",
+                    "fingerprint_sha256"
+                  ],
+                  "additionalProperties": false
+                },
+                "title": "Certificates",
+                "description": "The certificates the edge serves the domain with"
+              }
+            },
+            "required": [
+              "status",
+              "reason",
+              "message",
+              "certificates"
+            ],
+            "additionalProperties": false,
+            "nullable": true,
+            "title": "Edge",
+            "description": "The state of the domain at the edge, null when its environment is not behind the edge"
+          },
+          "custom_certificates": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "title": "ID",
+                  "description": "The ID of the certificate"
+                },
+                "issuer": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "oid": {
+                        "type": "string",
+                        "title": "OID",
+                        "description": "The OID of the attribute"
+                      },
+                      "alias": {
+                        "type": "string",
+                        "nullable": true,
+                        "title": "Alias",
+                        "description": "The alias of the attribute, if known"
+                      },
+                      "value": {
+                        "type": "string",
+                        "title": "Value",
+                        "description": "The value"
+                      }
+                    },
+                    "required": [
+                      "oid",
+                      "alias",
+                      "value"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "title": "Issuer",
+                  "description": "The issuer of the certificate"
+                },
+                "expires_on": {
+                  "type": "string",
+                  "format": "date-time",
+                  "title": "Expiration date",
+                  "description": "Expiration date"
+                },
+                "is_provisioned": {
+                  "type": "boolean",
+                  "title": "Is Provisioned",
+                  "description": "Whether the certificate is managed by the platform"
+                }
+              },
+              "required": [
+                "id",
+                "issuer",
+                "expires_on",
+                "is_provisioned"
+              ],
+              "additionalProperties": false
+            },
+            "title": "Custom certificates",
+            "description": "The project certificates that cover the domain"
+          },
           "is_default": {
             "type": "boolean",
             "title": "Is Default",
@@ -41085,6 +42246,51 @@
           "registered_name",
           "attributes"
         ],
+        "additionalProperties": false
+      },
+      "ProdDomainPatch": {
+        "type": "object",
+        "properties": {
+          "attributes": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Arbitrary attributes",
+            "description": "Arbitrary attributes attached to this resource"
+          },
+          "ssl": {
+            "type": "object",
+            "properties": {
+              "certificate": {
+                "type": "string",
+                "title": "Certificate",
+                "description": "The PEM-encoded certificate"
+              },
+              "key": {
+                "type": "string",
+                "title": "Private Key",
+                "description": "The PEM-encoded private key"
+              },
+              "chain": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "title": "Certificate chain",
+                "description": "The certificate chain"
+              }
+            },
+            "additionalProperties": false,
+            "title": "SSL",
+            "description": "The SSL information for the domain"
+          },
+          "is_default": {
+            "type": "boolean",
+            "title": "Is Default",
+            "description": "Is this domain default"
+          }
+        },
         "additionalProperties": false
       },
       "ProdDomainStorageCreateInput": {
@@ -41112,25 +42318,6 @@
         "required": [
           "name"
         ],
-        "additionalProperties": false
-      },
-      "ProdDomainStoragePatch": {
-        "type": "object",
-        "properties": {
-          "attributes": {
-            "type": "object",
-            "additionalProperties": {
-              "type": "string"
-            },
-            "title": "Arbitrary attributes",
-            "description": "Arbitrary attributes attached to this resource"
-          },
-          "is_default": {
-            "type": "boolean",
-            "title": "Is Default",
-            "description": "Is this domain default"
-          }
-        },
         "additionalProperties": false
       },
       "Project": {
@@ -42659,6 +43846,11 @@
             "title": "Validation engine",
             "description": "Selects the validator used for the project configuration files. Switching between engines is safe."
           },
+          "native_git_transfer": {
+            "type": "boolean",
+            "title": "Native git transfer",
+            "description": "Serve clones and fetches with git upload-pack instead of dulwich."
+          },
           "enable_routes_tracing": {
             "type": "boolean",
             "title": "Enable routes tracing",
@@ -42707,6 +43899,15 @@
             "type": "boolean",
             "title": "Require domain ownership",
             "description": "Require ownership proof before domains are added to environments."
+          },
+          "domain_claim_store": {
+            "type": "string",
+            "enum": [
+              "global",
+              "regional"
+            ],
+            "title": "Domain claim store",
+            "description": "Where the project's domain claims are held: in the region (regional) or in the store shared by every region (global)."
           },
           "enable_guaranteed_resources": {
             "type": "boolean",
@@ -42905,6 +44106,35 @@
             "additionalProperties": false,
             "title": "Image lifecycle validation",
             "description": "Settings gating push-time image lifecycle validation."
+          },
+          "edge": {
+            "type": "object",
+            "properties": {
+              "allowed": {
+                "type": "boolean",
+                "title": "Allowed",
+                "description": "Whether the project is allowed to use the third-party edge."
+              },
+              "enabled_for_new_environments": {
+                "type": "boolean",
+                "title": "Enabled for new environments",
+                "description": "Whether the third-party edge is enabled by default for environments created while the project has access to it."
+              },
+              "development_domain_template": {
+                "type": "string",
+                "nullable": true,
+                "title": "Development Domain Template",
+                "description": "The template of the development domain of the environments the third-party edge is enabled for, can include {project} and {environment} placeholders. Null means the project's development_domain_template."
+              }
+            },
+            "required": [
+              "allowed",
+              "enabled_for_new_environments",
+              "development_domain_template"
+            ],
+            "additionalProperties": false,
+            "title": "Edge Settings",
+            "description": "Third-party edge provider configuration for this project."
           }
         },
         "required": [
@@ -42968,6 +44198,7 @@
           "enable_unified_configuration",
           "enable_explicit_empty_routes",
           "validation_engine",
+          "native_git_transfer",
           "enable_routes_tracing",
           "image_deployment_validation",
           "support_generic_images",
@@ -42975,6 +44206,7 @@
           "continuous_profiling",
           "disable_agent_error_reporter",
           "requires_domain_ownership",
+          "domain_claim_store",
           "enable_guaranteed_resources",
           "git_server",
           "activity_logs_max_size",
@@ -42990,7 +44222,8 @@
           "save_applications_vendors",
           "locations_script_default",
           "support_oci_images",
-          "image_lifecycle"
+          "image_lifecycle",
+          "edge"
         ],
         "additionalProperties": false
       },
@@ -43711,13 +44944,13 @@
           "$ref": "#/components/schemas/Ref"
         }
       },
-      "ReplacementDomainStorage": {
+      "ReplacementDomain": {
         "type": "object",
         "properties": {
           "id": {
             "type": "string",
-            "title": "ReplacementDomainStorage Identifier",
-            "description": "The identifier of ReplacementDomainStorage"
+            "title": "ReplacementDomain Identifier",
+            "description": "The identifier of ReplacementDomain"
           },
           "created_at": {
             "type": "string",
@@ -43761,6 +44994,178 @@
             "title": "Arbitrary attributes",
             "description": "Arbitrary attributes attached to this resource"
           },
+          "ssl": {
+            "type": "object",
+            "properties": {
+              "has_certificate": {
+                "type": "boolean",
+                "title": "Has Certificate",
+                "description": "Domain has a valid certificate"
+              },
+              "ca": {
+                "type": "string",
+                "title": "Certificate Authority",
+                "description": "The certificate authority declared in the certificate"
+              },
+              "expires_on": {
+                "type": "string",
+                "format": "date-time",
+                "title": "Expiration Timestamp",
+                "description": "The expiration timestamp declared in the certificate"
+              },
+              "certificate": {
+                "type": "string",
+                "title": "Certificate",
+                "description": "The PEM-encoded certificate"
+              }
+            },
+            "additionalProperties": false,
+            "title": "SSL",
+            "description": "The SSL information for the domain"
+          },
+          "edge": {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "title": "Status",
+                "description": "The status of the domain at the edge: active, pending or error, not_deployed while the edge does not know the domain yet, or unknown when the edge could not be read"
+              },
+              "reason": {
+                "type": "string",
+                "nullable": true,
+                "title": "Reason",
+                "description": "Why the domain is not active at the edge"
+              },
+              "message": {
+                "type": "string",
+                "nullable": true,
+                "title": "Message",
+                "description": "Details about the status, from the edge"
+              },
+              "certificates": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "title": "Type",
+                      "description": "Who supplied the certificate: managed or provided"
+                    },
+                    "authority": {
+                      "type": "string",
+                      "nullable": true,
+                      "title": "Authority",
+                      "description": "The authority that issued a managed certificate"
+                    },
+                    "name": {
+                      "type": "string",
+                      "nullable": true,
+                      "title": "Name",
+                      "description": "The ID of the custom certificate a provided one comes from"
+                    },
+                    "expires_on": {
+                      "type": "string",
+                      "nullable": true,
+                      "title": "Expiration date",
+                      "description": "The expiration date the edge reports"
+                    },
+                    "fingerprint_sha256": {
+                      "type": "string",
+                      "title": "SHA-256 fingerprint",
+                      "description": "The lowercase hex SHA-256 fingerprint of the certificate"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "authority",
+                    "name",
+                    "expires_on",
+                    "fingerprint_sha256"
+                  ],
+                  "additionalProperties": false
+                },
+                "title": "Certificates",
+                "description": "The certificates the edge serves the domain with"
+              }
+            },
+            "required": [
+              "status",
+              "reason",
+              "message",
+              "certificates"
+            ],
+            "additionalProperties": false,
+            "nullable": true,
+            "title": "Edge",
+            "description": "The state of the domain at the edge, null when its environment is not behind the edge"
+          },
+          "custom_certificates": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "title": "ID",
+                  "description": "The ID of the certificate"
+                },
+                "issuer": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "oid": {
+                        "type": "string",
+                        "title": "OID",
+                        "description": "The OID of the attribute"
+                      },
+                      "alias": {
+                        "type": "string",
+                        "nullable": true,
+                        "title": "Alias",
+                        "description": "The alias of the attribute, if known"
+                      },
+                      "value": {
+                        "type": "string",
+                        "title": "Value",
+                        "description": "The value"
+                      }
+                    },
+                    "required": [
+                      "oid",
+                      "alias",
+                      "value"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "title": "Issuer",
+                  "description": "The issuer of the certificate"
+                },
+                "expires_on": {
+                  "type": "string",
+                  "format": "date-time",
+                  "title": "Expiration date",
+                  "description": "Expiration date"
+                },
+                "is_provisioned": {
+                  "type": "boolean",
+                  "title": "Is Provisioned",
+                  "description": "Whether the certificate is managed by the platform"
+                }
+              },
+              "required": [
+                "id",
+                "issuer",
+                "expires_on",
+                "is_provisioned"
+              ],
+              "additionalProperties": false
+            },
+            "title": "Custom certificates",
+            "description": "The project certificates that cover the domain"
+          },
           "replacement_for": {
             "type": "string",
             "title": "Replacement For",
@@ -43775,6 +45180,46 @@
           "registered_name",
           "attributes"
         ],
+        "additionalProperties": false
+      },
+      "ReplacementDomainPatch": {
+        "type": "object",
+        "properties": {
+          "attributes": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Arbitrary attributes",
+            "description": "Arbitrary attributes attached to this resource"
+          },
+          "ssl": {
+            "type": "object",
+            "properties": {
+              "certificate": {
+                "type": "string",
+                "title": "Certificate",
+                "description": "The PEM-encoded certificate"
+              },
+              "key": {
+                "type": "string",
+                "title": "Private Key",
+                "description": "The PEM-encoded private key"
+              },
+              "chain": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "title": "Certificate chain",
+                "description": "The certificate chain"
+              }
+            },
+            "additionalProperties": false,
+            "title": "SSL",
+            "description": "The SSL information for the domain"
+          }
+        },
         "additionalProperties": false
       },
       "ReplacementDomainStorageCreateInput": {
@@ -43802,20 +45247,6 @@
         "required": [
           "name"
         ],
-        "additionalProperties": false
-      },
-      "ReplacementDomainStoragePatch": {
-        "type": "object",
-        "properties": {
-          "attributes": {
-            "type": "object",
-            "additionalProperties": {
-              "type": "string"
-            },
-            "title": "Arbitrary attributes",
-            "description": "Arbitrary attributes attached to this resource"
-          }
-        },
         "additionalProperties": false
       },
       "Route": {
