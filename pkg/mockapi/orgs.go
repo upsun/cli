@@ -137,6 +137,8 @@ type OrgProject struct {
 	Region         string    `json:"region"`
 	Vendor         string    `json:"vendor"`
 	Status         string    `json:"status"`
+	Plan           string    `json:"plan,omitempty"`
+	TrialPlan      bool      `json:"trial_plan"`
 	SubscriptionID string    `json:"subscription_id,omitempty"`
 	ProjectUI      string    `json:"project_ui,omitempty"`
 	CreatedAt      time.Time `json:"created_at"`
@@ -180,6 +182,7 @@ func orgProject(p *Project) *OrgProject {
 		Region:         p.Region,
 		Vendor:         p.Vendor,
 		Status:         orgProjectStatus,
+		Plan:           p.Plan,
 		SubscriptionID: p.SubscriptionID,
 		ProjectUI:      p.ProjectUI,
 		CreatedAt:      p.CreatedAt,
@@ -192,25 +195,51 @@ func orgProject(p *Project) *OrgProject {
 func (h *Handler) handleGetOrgProject(w http.ResponseWriter, req *http.Request) {
 	h.RLock()
 	defer h.RUnlock()
+	if p := h.findOrgProject(w, req); p != nil {
+		_ = json.NewEncoder(w).Encode(orgProject(p))
+	}
+}
+
+// findOrgProject finds the project in the request's path. If it does not exist, it writes an error and returns nil.
+func (h *Handler) findOrgProject(w http.ResponseWriter, req *http.Request) *Project {
 	p, ok := h.projects[chi.URLParam(req, "project_id")]
 	if !ok || p.Organization != chi.URLParam(req, "organization_id") {
 		writeProblem(w, http.StatusNotFound, errors.New("project not found"))
+		return nil
+	}
+	return p
+}
+
+func (h *Handler) handlePatchOrgProject(w http.ResponseWriter, req *http.Request) {
+	h.Lock()
+	defer h.Unlock()
+	p := h.findOrgProject(w, req)
+	if p == nil {
 		return
 	}
-	_ = json.NewEncoder(w).Encode(orgProject(p))
+	patched := *p
+	body := struct {
+		Title *string `json:"title"`
+		Plan  *string `json:"plan"`
+	}{&patched.Title, &patched.Plan}
+	if err := json.NewDecoder(req.Body).Decode(&body); err != nil {
+		writeProblem(w, http.StatusBadRequest, errors.New("invalid project"))
+		return
+	}
+	patched.UpdatedAt = time.Now()
+	h.projects[p.ID] = &patched
+	_ = json.NewEncoder(w).Encode(orgProject(&patched))
 }
 
 // handleDeleteOrgProject deletes a project. The API marks it as deleted; the mock removes it.
 func (h *Handler) handleDeleteOrgProject(w http.ResponseWriter, req *http.Request) {
 	h.Lock()
 	defer h.Unlock()
-	projectID := chi.URLParam(req, "project_id")
-	p, ok := h.projects[projectID]
-	if !ok || p.Organization != chi.URLParam(req, "organization_id") {
-		writeProblem(w, http.StatusNotFound, errors.New("project not found"))
+	p := h.findOrgProject(w, req)
+	if p == nil {
 		return
 	}
-	delete(h.projects, projectID)
+	delete(h.projects, p.ID)
 	w.WriteHeader(http.StatusNoContent)
 }
 
