@@ -110,21 +110,18 @@ class EnvironmentMaintenanceRedeployCommand extends CommandBase
         $result = $resource->runOperation(self::OPERATION, 'POST', ['safe' => true]);
 
         if ($wait) {
-            if ($all) {
-                // Ignore activities that are not started, e.g. on paused environments: the API marks the others as "manual".
-                $started = array_filter($activities, function (Activity $activity): bool {
-                    $activity->refresh();
+            // Ignore activities that are not started, e.g. on paused environments: the API marks the others as "manual".
+            $started = array_filter($activities, function (Activity $activity): bool {
+                $activity->refresh();
 
-                    return !empty($activity->parameters['manual']);
-                });
-                if ($skipped = count($activities) - count($started)) {
-                    $this->stdErr->writeln('');
-                    $this->stdErr->writeln(sprintf('Not waiting for already scheduled maintenance that was not started now (activities: %d).', $skipped));
-                }
-                $activities = $started;
+                return !empty($activity->parameters['manual']);
+            });
+            if ($skipped = count($activities) - count($started)) {
+                $this->stdErr->writeln('');
+                $this->stdErr->writeln(sprintf('Not waiting for already scheduled maintenance that was not started now (activities: %d).', $skipped));
             }
 
-            return $this->activityMonitor->waitMultiple([...$activities, ...$result->getActivities()], $project) ? 0 : 1;
+            return $this->activityMonitor->waitMultiple([...$started, ...$result->getActivities()], $project) ? 0 : 1;
         }
 
         if ($all) {

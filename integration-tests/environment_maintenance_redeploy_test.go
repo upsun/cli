@@ -83,6 +83,19 @@ func TestEnvironmentMaintenanceRedeployAlreadyScheduled(t *testing.T) {
 	}
 }
 
+func TestEnvironmentMaintenanceRedeployMultipleScheduled(t *testing.T) {
+	t.Parallel()
+	p := setUpMaintenanceRedeploy(t, false)
+	scheduleMaintenance(p, "scheduled1", "main", "scheduled")
+	scheduleMaintenance(p, "scheduled2", "main", "scheduled")
+
+	// Only one of the activities is started.
+	_, stdErr, err := p.f.RunCombinedOutput("maintenance-redeploy", "-p", layoutProjectID, "-e", "main")
+	require.NoError(t, err)
+	assert.Contains(t, stdErr, "Waiting for the activity: [scheduled")
+	assert.Contains(t, stdErr, "maintenance that was not started now (activities: 1)")
+}
+
 func TestEnvironmentMaintenanceRedeployErrors(t *testing.T) {
 	t.Parallel()
 	p := setUpMaintenanceRedeploy(t, false)
