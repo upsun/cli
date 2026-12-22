@@ -43,6 +43,7 @@ class IntegrationUpdateCommand extends IntegrationCommandBase
             ['type'],
             'The --type option is not supported on the integration:update command. The integration type cannot be changed.',
         );
+        $this->io->warnAboutDeprecatedOptions(['from-address'], self::FROM_ADDRESS_DEPRECATED);
 
         $selection = $this->selector->getSelection($input);
         $this->selection = $selection;

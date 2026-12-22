@@ -6,6 +6,7 @@ namespace Platformsh\Cli\Command\Integration;
 
 use Platformsh\Cli\Selector\Selector;
 use Platformsh\Cli\Service\ActivityMonitor;
+use Platformsh\Cli\Service\Io;
 use Platformsh\Cli\Service\QuestionHelper;
 use GuzzleHttp\Exception\BadResponseException;
 use Platformsh\Client\Model\Integration;
@@ -17,7 +18,7 @@ use Symfony\Component\Console\Output\OutputInterface;
 #[AsCommand(name: 'integration:add', description: 'Add an integration to the project')]
 class IntegrationAddCommand extends IntegrationCommandBase
 {
-    public function __construct(private readonly ActivityMonitor $activityMonitor, private readonly QuestionHelper $questionHelper, private readonly Selector $selector)
+    public function __construct(private readonly ActivityMonitor $activityMonitor, private readonly Io $io, private readonly QuestionHelper $questionHelper, private readonly Selector $selector)
     {
         parent::__construct();
     }
@@ -40,6 +41,8 @@ class IntegrationAddCommand extends IntegrationCommandBase
 
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
+        $this->io->warnAboutDeprecatedOptions(['from-address'], self::FROM_ADDRESS_DEPRECATED);
+
         $selection = $this->selector->getSelection($input);
         $this->selection = $selection;
         $project = $selection->getProject();
