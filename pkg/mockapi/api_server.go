@@ -172,6 +172,8 @@ func NewHandler(t *testing.T) *Handler {
 			h.handleEnvironmentAction("environment."+action),
 		)
 	}
+	h.Post("/projects/{project_id}/environments/{environment_id}/maintenance-redeploy", h.handleMaintenanceRedeploy)
+	h.Post("/projects/{project_id}/maintenance-redeploy", h.handleProjectMaintenanceRedeploy)
 	h.Post("/projects/{project_id}/environments/{environment_id}/branch", h.handleBranchEnvironment)
 	h.Post("/projects/{project_id}/environments/{environment_id}/deactivate", h.handleDeactivateEnvironment)
 	h.Get("/projects/{project_id}/environments/{environment_id}/backups", h.handleListBackups)

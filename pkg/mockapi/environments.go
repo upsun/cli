@@ -153,6 +153,51 @@ func (h *Handler) handleEnvironmentAction(activityType string) http.HandlerFunc 
 	}
 }
 
+const (
+	environmentStatusActive = "active"
+	maintenanceRedeployType = "environment.maintenance.redeploy"
+)
+
+func (h *Handler) handleMaintenanceRedeploy(w http.ResponseWriter, req *http.Request) {
+	body := decodeBody(req)
+	h.Lock()
+	defer h.Unlock()
+	env := h.recordAction(req, maintenanceRedeployType, body)
+	if env == nil {
+		w.WriteHeader(http.StatusNotFound)
+		return
+	}
+	_ = json.NewEncoder(w).Encode(embedded("activities", h.maintenanceRedeploy(env)))
+}
+
+func (h *Handler) handleProjectMaintenanceRedeploy(w http.ResponseWriter, req *http.Request) {
+	h.Lock()
+	defer h.Unlock()
+	activities := []*Activity{}
+	for _, env := range h.environments {
+		if env.Project == chi.URLParam(req, "project_id") && env.Status == environmentStatusActive {
+			activities = append(activities, h.maintenanceRedeploy(env)...)
+		}
+	}
+	_ = json.NewEncoder(w).Encode(embedded("activities", activities))
+}
+
+// maintenanceRedeploy starts a maintenance redeployment, and returns the new activities. Like the API, it
+// starts an activity that is already scheduled or pending, without returning it. The caller must hold the write lock.
+func (h *Handler) maintenanceRedeploy(env *Environment) []*Activity {
+	for _, a := range h.activities[env.Project] {
+		if a.Type == maintenanceRedeployType && slices.Contains([]string{"scheduled", "pending"}, a.State) &&
+			slices.Contains(a.Environments, env.ID) {
+			a.State = "in_progress"
+			a.pendingResult = cmp.Or(h.activityResult, ActivityResultSuccess)
+			return []*Activity{}
+		}
+	}
+	a := &Activity{Type: maintenanceRedeployType, Project: env.Project, Environments: []string{env.ID}}
+	h.addActivity(a)
+	return []*Activity{a}
+}
+
 // activityResponse returns a response with an empty list of embedded activities.
 func activityResponse() apiResponse {
 	return embedded("activities", []Activity{})

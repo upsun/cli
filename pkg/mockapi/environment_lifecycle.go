@@ -119,7 +119,7 @@ func (h *Handler) handleBranchEnvironment(w http.ResponseWriter, req *http.Reque
 		MachineName: name,
 		Title:       cmp.Or(title, name),
 		Type:        cmp.Or(envType, "development"),
-		Status:      "active",
+		Status:      environmentStatusActive,
 		Parent:      parent.ID,
 		Project:     parent.Project,
 		CreatedAt:   now,
