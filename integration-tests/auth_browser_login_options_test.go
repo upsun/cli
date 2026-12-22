@@ -267,13 +267,8 @@ func TestAuthBrowserLogin_BrowserOption(t *testing.T) {
 func TestAuthBrowserLogin_NoRealBrowser(t *testing.T) {
 	t.Parallel()
 	f := newInteractiveGoAuthFactory(t, "", "")
-	// If this test fails, it uses these rather than the real browser.
-	dir := t.TempDir()
-	for _, name := range []string{"open", "xdg-open"} {
-		require.NoError(t, os.WriteFile(filepath.Join(dir, name), []byte("#!/bin/sh\nexit 0\n"), 0o755))
-	}
-	f.extraEnv = append(f.extraEnv, "PATH="+dir+string(os.PathListSeparator)+os.Getenv("PATH"))
-	l := startBrowserLogin(t, f)
+	// If this test fails, it runs a harmless command rather than the real browser, on any platform.
+	l := startBrowserLogin(t, f, "--browser", "git --version")
 	assert.Contains(t, l.stderr.String(), "Please open the following URL in a browser and log in:")
 	assert.NotContains(t, l.stderr.String(), "Opened URL")
 }
