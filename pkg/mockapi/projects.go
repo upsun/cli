@@ -2,6 +2,7 @@ package mockapi
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/url"
 	"strings"
@@ -70,21 +71,27 @@ func (h *Handler) handlePatchProject(w http.ResponseWriter, req *http.Request) {
 }
 
 func (h *Handler) handleListRegions(w http.ResponseWriter, _ *http.Request) {
-	type region struct {
-		ID             string `json:"id"`
-		Label          string `json:"label"`
-		SelectionLabel string `json:"selection_label"`
-		Available      bool   `json:"available"`
+	_ = json.NewEncoder(w).Encode(map[string]any{"regions": h.listRegions()})
+}
+
+func (h *Handler) handleGetRegion(w http.ResponseWriter, req *http.Request) {
+	id := chi.URLParam(req, "region_id")
+	for _, r := range h.listRegions() {
+		if r.ID == id {
+			_ = json.NewEncoder(w).Encode(r)
+			return
+		}
 	}
-	type regions struct {
-		Regions []region `json:"regions"`
+	writeProblem(w, http.StatusNotFound, errors.New("region not found"))
+}
+
+func (h *Handler) listRegions() []*Region {
+	h.RLock()
+	defer h.RUnlock()
+	if h.regions != nil {
+		return h.regions
 	}
-	_ = json.NewEncoder(w).Encode(regions{[]region{{
-		ID:             "test-region",
-		Label:          "Test Region",
-		SelectionLabel: "Test Region",
-		Available:      true,
-	}}})
+	return []*Region{{ID: "test-region", Label: "Test Region", SelectionLabel: "Test Region", Available: true}}
 }
 
 func (h *Handler) handleProjectUserAccess(w http.ResponseWriter, req *http.Request) {

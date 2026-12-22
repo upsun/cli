@@ -28,6 +28,9 @@ var openAPISpec []byte
 var notInSpec = []string{
 	"GET /billing/profiles/*",
 	"PATCH /billing/profiles/*",
+	"GET /organizations/*/projects/*/addons",
+	"POST /organizations/*/projects/*/addons",
+	"PATCH /organizations/*/projects/*/addons/*",
 	"GET /organizations/*/setup/options",
 	"GET /organizations/*/trial",
 	"GET /organizations/*/usage",
