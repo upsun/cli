@@ -33,6 +33,8 @@ abstract class IntegrationCommandBase extends CommandBase
     protected const DEFAULT_LIST_LIMIT = 10; // Display a digestible number of activities by default.
     protected const DEFAULT_FIND_LIMIT = 25; // This is the current limit per page of results.
 
+    protected const FROM_ADDRESS_DEPRECATED = 'The option --%s is deprecated. It will stop having any effect on March 2, 2027.';
+
     private Selector $selector;
     private Table $table;
     private QuestionHelper $questionHelper;
@@ -527,8 +529,9 @@ abstract class IntegrationCommandBase extends CommandBase
                 'conditions' => ['type' => [
                     'health.email',
                 ]],
-                'description' => '[Optional] Custom From address for alert emails',
+                'description' => '[Deprecated: no effect from March 2, 2027] Custom From address for alert emails',
                 'required' => false,
+                'avoidQuestion' => true,
             ]),
             'recipients' => new ArrayField('Recipients', [
                 'conditions' => ['type' => [

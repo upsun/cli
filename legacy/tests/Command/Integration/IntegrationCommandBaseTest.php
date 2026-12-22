@@ -19,6 +19,7 @@ class IntegrationCommandBaseTest extends TestCase
     {
         $command = new IntegrationAddCommand(
             $this->createMock(\Platformsh\Cli\Service\ActivityMonitor::class),
+            $this->createMock(\Platformsh\Cli\Service\Io::class),
             $this->createMock(\Platformsh\Cli\Service\QuestionHelper::class),
             $this->createMock(\Platformsh\Cli\Selector\Selector::class),
         );
