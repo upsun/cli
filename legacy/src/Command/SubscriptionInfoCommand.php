@@ -105,8 +105,11 @@ class SubscriptionInfoCommand extends CommandBase
             }
             $project = $project ?: $this->findProject((string) $id);
             if ($project) {
-                $id = $id ?: $project->id;
                 $resource = $this->loadFromProjectsApi($project, $topLevelProperty);
+                if (!$resource) {
+                    $this->stdErr->writeln(sprintf('Project not found: <error>%s</error>', $project->id));
+                    return 1;
+                }
             }
         }
         if (!$resource) {
@@ -173,7 +176,15 @@ class SubscriptionInfoCommand extends CommandBase
 
         $addonProperties = [...self::QUANTITY_ADDONS, ...self::SKU_ADDONS, 'environment_options', 'hipaa'];
         if ($property === null || in_array($property, $addonProperties, true)) {
-            $values = array_merge($values, $this->getAddonValues($project, $property));
+            try {
+                $values = array_merge($values, $this->getAddonValues($project, $property));
+            } catch (RequestException $e) {
+                // List the other properties if the add-ons are not accessible.
+                if ($property !== null || !in_array($e->getResponse()?->getStatusCode(), [403, 404], true)) {
+                    throw $e;
+                }
+                $this->stdErr->writeln('<comment>Warning:</comment> the properties that depend on add-ons could not be loaded.');
+            }
         }
         $regionId = $values['project_region'] ?? null;
         if (is_string($regionId) && $regionId !== '' && ($property === null || in_array($property, self::REGION_PROPERTIES, true))) {

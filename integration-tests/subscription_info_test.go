@@ -162,6 +162,36 @@ func TestSubscriptionInfoPlanAllowance(t *testing.T) {
 	assert.NotContains(t, output, "\ngreen\t")
 }
 
+func TestSubscriptionInfoReadErrors(t *testing.T) {
+	t.Parallel()
+	apiHandler := newSubscriptionInfoAPI(t)
+	f := serveAPI(t, apiHandler)
+	const warning = "the properties that depend on add-ons could not be loaded"
+
+	for _, status := range []int{http.StatusForbidden, http.StatusNotFound} {
+		apiHandler.FailNext("GET", subInfoPath+"/addons", status, mockapi.Problem(status, "add-ons error"))
+		stdout, stderr, err := f.RunCombinedOutput("subscription:info", "-p", subInfoProjectID, "--format", "plain")
+		require.NoError(t, err, stderr)
+		assert.Contains(t, stderr, warning)
+		assert.Contains(t, stdout, "\nplan\tmedium\n")
+		assert.NotContains(t, stdout, "\nstorage\t")
+
+		// Requesting or updating an add-on property is an error.
+		for _, args := range [][]string{{"storage"}, {"storage", "20480", "--yes"}} {
+			apiHandler.FailNext("GET", subInfoPath+"/addons", status, mockapi.Problem(status, "add-ons error"))
+			_, stderr, err = f.RunCombinedOutput(append([]string{"subscription:info", "-p", subInfoProjectID}, args...)...)
+			assert.Error(t, err)
+			assert.Contains(t, stderr, "add-ons error")
+		}
+	}
+	assert.Equal(t, 10240, apiHandler.ProjectAddon(subInfoProjectID, "storage").Quantity)
+
+	apiHandler.FailNext("GET", subInfoPath, http.StatusNotFound, mockapi.Problem(http.StatusNotFound, "not found"))
+	_, stderr, err := f.RunCombinedOutput("subscription:info", "-p", subInfoProjectID)
+	assertExitCode(t, 1, err)
+	assert.Contains(t, stderr, "Project not found: "+subInfoProjectID)
+}
+
 func TestSubscriptionInfoUpdate(t *testing.T) {
 	t.Parallel()
 
