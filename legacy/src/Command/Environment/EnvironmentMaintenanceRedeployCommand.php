@@ -112,7 +112,7 @@ class EnvironmentMaintenanceRedeployCommand extends CommandBase
         if ($wait) {
             // Ignore activities that are not started, e.g. on paused environments: the API marks the others as "manual".
             $started = array_filter($activities, function (Activity $activity): bool {
-                $activity->refresh();
+                $this->activityMonitor->withRetry(fn() => $activity->refresh());
 
                 return !empty($activity->parameters['manual']);
             });

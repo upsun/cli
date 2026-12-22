@@ -741,7 +741,7 @@ class ActivityMonitor
      * @param callable(): T $request
      * @return T
      */
-    private function withRetry(callable $request): mixed
+    public function withRetry(callable $request): mixed
     {
         $start = \microtime(true);
         $delay = 1;

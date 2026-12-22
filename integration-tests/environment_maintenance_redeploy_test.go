@@ -89,7 +89,8 @@ func TestEnvironmentMaintenanceRedeployMultipleScheduled(t *testing.T) {
 	scheduleMaintenance(p, "scheduled1", "main", "scheduled")
 	scheduleMaintenance(p, "scheduled2", "main", "scheduled")
 
-	// Only one of the activities is started.
+	// Only one of the activities is started. Checking which is retried after a temporary error.
+	p.api.FailNext("GET", "/projects/*/activities/scheduled1", http.StatusBadGateway, "<html>Bad gateway</html>")
 	_, stdErr, err := p.f.RunCombinedOutput("maintenance-redeploy", "-p", layoutProjectID, "-e", "main")
 	require.NoError(t, err)
 	assert.Contains(t, stdErr, "Waiting for the activity: [scheduled")
