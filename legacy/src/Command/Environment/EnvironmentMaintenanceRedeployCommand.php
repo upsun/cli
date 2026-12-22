@@ -36,7 +36,7 @@ class EnvironmentMaintenanceRedeployCommand extends CommandBase
         $this->selector->addProjectOption($this->getDefinition());
         $this->selector->addEnvironmentOption($this->getDefinition());
         $this->addCompleter($this->selector);
-        $this->activityMonitor->addWaitOptions($this->getDefinition());
+        $this->activityMonitor->addWaitOptions($this->getDefinition(), 'default, except with --all');
         $this->setHelp(
             <<<EOF
                 This applies the latest patch updates (such as security fixes) to the images of apps and services.
@@ -110,6 +110,15 @@ class EnvironmentMaintenanceRedeployCommand extends CommandBase
         $result = $resource->runOperation(self::OPERATION, 'POST', ['safe' => true]);
 
         if ($wait) {
+            if ($all) {
+                // Ignore activities that are not started, e.g. on paused environments: the API marks the others as "manual".
+                $activities = array_filter($activities, function (Activity $activity): bool {
+                    $activity->refresh();
+
+                    return !empty($activity->parameters['manual']);
+                });
+            }
+
             return $this->activityMonitor->waitMultiple([...$activities, ...$result->getActivities()], $project) ? 0 : 1;
         }
 

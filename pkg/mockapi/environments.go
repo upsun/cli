@@ -189,6 +189,7 @@ func (h *Handler) maintenanceRedeploy(env *Environment) []*Activity {
 		if a.Type == maintenanceRedeployType && slices.Contains([]string{"scheduled", "pending"}, a.State) &&
 			slices.Contains(a.Environments, env.ID) {
 			a.State = "in_progress"
+			a.Parameters = map[string]any{"manual": true}
 			a.pendingResult = cmp.Or(h.activityResult, ActivityResultSuccess)
 			return []*Activity{}
 		}

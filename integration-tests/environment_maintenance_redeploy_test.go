@@ -33,12 +33,12 @@ func setUpMaintenanceRedeploy(t *testing.T, admin bool) *testProject {
 	return p
 }
 
-// scheduleMaintenance adds a maintenance activity for the "main" environment, which has not started yet.
-func scheduleMaintenance(p *testProject, state string) {
+// scheduleMaintenance adds a maintenance activity for an environment, which has not started yet.
+func scheduleMaintenance(p *testProject, id, environmentID, state string) {
 	now := time.Now()
 	p.api.SetProjectActivities(layoutProjectID, []*mockapi.Activity{{
-		ID: "scheduled1", Type: maintenanceRedeployType, State: state,
-		Project: layoutProjectID, Environments: []string{"main"},
+		ID: id, Type: maintenanceRedeployType, State: state,
+		Project: layoutProjectID, Environments: []string{environmentID},
 		Description: "Scheduled maintenance", Text: "Scheduled maintenance", CreatedAt: now, UpdatedAt: now,
 	}})
 }
@@ -72,7 +72,7 @@ func TestEnvironmentMaintenanceRedeployAlreadyScheduled(t *testing.T) {
 		t.Run(state, func(t *testing.T) {
 			t.Parallel()
 			p := setUpMaintenanceRedeploy(t, false)
-			scheduleMaintenance(p, state)
+			scheduleMaintenance(p, "scheduled1", "main", state)
 			p.api.SetActivityResult(mockapi.ActivityResultFailure)
 
 			_, stdErr, err := p.f.RunCombinedOutput("maintenance-redeploy", "-p", layoutProjectID, "-e", "main")
@@ -127,10 +127,13 @@ func TestEnvironmentMaintenanceRedeployAll(t *testing.T) {
 func TestEnvironmentMaintenanceRedeployAllWait(t *testing.T) {
 	t.Parallel()
 	p := setUpMaintenanceRedeploy(t, true)
-	scheduleMaintenance(p, "scheduled")
+	scheduleMaintenance(p, "scheduled1", "main", "scheduled")
+	// The API does not start this one, so the command must not wait for it.
+	scheduleMaintenance(p, "scheduled2", "old", "scheduled")
 
 	_, stdErr, err := p.f.RunCombinedOutput("maintenance-redeploy", "-p", layoutProjectID, "--all", "--wait")
 	require.NoError(t, err)
 	assert.Contains(t, stdErr, "Waiting for 2 activities:")
 	assert.Contains(t, stdErr, "scheduled1")
+	assert.NotContains(t, stdErr, "scheduled2")
 }
