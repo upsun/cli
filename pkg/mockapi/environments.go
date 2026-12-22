@@ -186,13 +186,17 @@ func (h *Handler) handleProjectMaintenanceRedeploy(w http.ResponseWriter, req *h
 // starts an activity that is already scheduled or pending, without returning it. The caller must hold the write lock.
 func (h *Handler) maintenanceRedeploy(env *Environment) []*Activity {
 	for _, a := range h.activities[env.Project] {
-		if a.Type == maintenanceRedeployType && slices.Contains([]string{"scheduled", "pending"}, a.State) &&
-			slices.Contains(a.Environments, env.ID) {
-			a.State = "in_progress"
-			a.Parameters = map[string]any{"manual": true}
-			a.pendingResult = cmp.Or(h.activityResult, ActivityResultSuccess)
-			return []*Activity{}
+		if a.Type != maintenanceRedeployType || !slices.Contains([]string{"scheduled", "pending"}, a.State) ||
+			!slices.Contains(a.Environments, env.ID) {
+			continue
 		}
+		a.State = "in_progress"
+		if a.Parameters == nil {
+			a.Parameters = make(map[string]any)
+		}
+		a.Parameters["manual"] = true
+		a.pendingResult = cmp.Or(h.activityResult, ActivityResultSuccess)
+		return []*Activity{}
 	}
 	a := &Activity{Type: maintenanceRedeployType, Project: env.Project, Environments: []string{env.ID}}
 	h.addActivity(a)

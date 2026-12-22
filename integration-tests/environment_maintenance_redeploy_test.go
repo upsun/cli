@@ -136,4 +136,5 @@ func TestEnvironmentMaintenanceRedeployAllWait(t *testing.T) {
 	assert.Contains(t, stdErr, "Waiting for 2 activities:")
 	assert.Contains(t, stdErr, "scheduled1")
 	assert.NotContains(t, stdErr, "scheduled2")
+	assert.Contains(t, stdErr, "maintenance that was not started now (activities: 1)")
 }
