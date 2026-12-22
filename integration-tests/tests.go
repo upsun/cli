@@ -276,6 +276,8 @@ func testEnv(home string) []string {
 		EnvPrefix+"VERSION=1.0.0",
 		EnvPrefix+"HOME="+home,
 		"TZ=UTC",
+		// Never open a real browser: see fakeBrowser.
+		"DISPLAY=none",
 	)
 }
 
