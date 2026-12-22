@@ -437,7 +437,8 @@ func TestAuthChannel_Terminated(t *testing.T) {
 	t.Cleanup(func() { _ = os.RemoveAll(tmp) })
 
 	f := newGoAuthCommandFactory(t, apiServer.URL, authServer.URL)
-	f.extraEnv = append(f.extraEnv, "TMPDIR="+tmp, EnvPrefix+"TMP=")
+	// Test the default socket location, in TMPDIR. The CLI's cache is then in the home directory, so use a private one.
+	f.extraEnv = append(f.extraEnv, "TMPDIR="+tmp, EnvPrefix+"TMP=", "HOME="+f.home, "XDG_CACHE_HOME=")
 	cmd := f.buildCommand("auth:info", "id", "--refresh")
 	require.NoError(t, cmd.Start())
 	t.Cleanup(func() {
