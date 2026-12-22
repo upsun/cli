@@ -12,6 +12,9 @@ import (
 // Directories under the system temporary directory are not isolated: the CLI
 // searches parent directories for a Git or project root, so a stray .git or
 // .platform in e.g. /tmp would leak into tests.
+//
+// It also sets the CLI's cache directory to the fresh directory. The CLI extracts its phar to a path that depends only
+// on its version, so concurrent runs, e.g. in other worktrees, would otherwise overwrite each other's.
 func TestMain(m *testing.M) {
 	os.Exit(run(m))
 }
@@ -47,8 +50,8 @@ func run(m *testing.M) int {
 		return 1
 	}
 	defer os.RemoveAll(base)
-	// TMPDIR is read on Unix, TMP and TEMP on Windows.
-	for _, k := range []string{"TMPDIR", "TMP", "TEMP"} {
+	// TMPDIR is read on Unix, TMP and TEMP on Windows. The CLI's own variable sets its cache directory.
+	for _, k := range []string{"TMPDIR", "TMP", "TEMP", EnvPrefix + "TMP"} {
 		if err := os.Setenv(k, base); err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			return 1
