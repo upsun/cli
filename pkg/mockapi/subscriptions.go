@@ -41,6 +41,8 @@ func (h *Handler) handleCreateSubscription(w http.ResponseWriter, req *http.Requ
 	}
 	h.projects[projectID] = &Project{
 		ID:             projectID,
+		Title:          createOptions.Title,
+		Region:         createOptions.Region,
 		Links:          MakeHALLinks("self=/projects/" + projectID),
 		Repository:     ProjectRepository{URL: projectID + "@git.example.com:" + projectID + ".git"},
 		SubscriptionID: sub.ID,

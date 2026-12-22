@@ -131,7 +131,11 @@ func NewHandler(t *testing.T) *Handler {
 	h.Get("/ref/organizations", h.handleOrgRefs)
 	h.Get("/organizations/{organization_id}/projects", h.handleListOrgProjects)
 	h.Get("/organizations/{organization_id}/projects/{project_id}", h.handleGetOrgProject)
+	h.Patch("/organizations/{organization_id}/projects/{project_id}", h.handlePatchOrgProject)
 	h.Delete("/organizations/{organization_id}/projects/{project_id}", h.handleDeleteOrgProject)
+	h.Get("/organizations/{organization_id}/projects/{project_id}/addons", h.handleListProjectAddons)
+	h.Post("/organizations/{organization_id}/projects/{project_id}/addons", h.handleCreateProjectAddon)
+	h.Patch("/organizations/{organization_id}/projects/{project_id}/addons/{addon_id}", h.handlePatchProjectAddon)
 
 	h.Post("/organizations/{organization_id}/subscriptions", h.handleCreateSubscription)
 	h.Get("/organizations/{organization_id}/subscriptions", h.handleListOrgSubscriptions)
@@ -195,6 +199,7 @@ func NewHandler(t *testing.T) *Handler {
 	h.Get("/ref/projects", h.handleProjectRefs)
 
 	h.Get("/regions", h.handleListRegions)
+	h.Get("/regions/{region_id}", h.handleGetRegion)
 
 	h.Get("/projects/{project_id}/activities", h.handleListProjectActivities)
 	h.Get("/projects/{project_id}/activities/{id}", h.handleGetProjectActivity)

@@ -73,6 +73,9 @@ type Project struct {
 	// ProjectUI is the Console URL served by the Projects API.
 	ProjectUI string `json:"-"`
 
+	// Plan is served by the Projects API.
+	Plan string `json:"-"`
+
 	// Settings are served at the project's /settings path, if set.
 	Settings map[string]any `json:"-"`
 }
@@ -104,6 +107,20 @@ func (p *Project) AsRef() *ProjectRef {
 		CreatedAt:      p.CreatedAt,
 		UpdatedAt:      p.UpdatedAt,
 	}
+}
+
+type Region struct {
+	ID             string `json:"id"`
+	Label          string `json:"label"`
+	SelectionLabel string `json:"selection_label"`
+	Available      bool   `json:"available"`
+	Endpoint       string `json:"endpoint,omitempty"`
+
+	EnvironmentalImpact EnvironmentalImpact `json:"environmental_impact"`
+}
+
+type EnvironmentalImpact struct {
+	Green bool `json:"green"`
 }
 
 type Environment struct {

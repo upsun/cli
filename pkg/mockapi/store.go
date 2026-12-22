@@ -15,6 +15,8 @@ type store struct {
 	environments    map[string]*Environment
 	subscriptions   map[string]*Subscription
 	billingProfiles map[string]*BillingProfile
+	regions         []*Region
+	projectAddons   map[string][]*ProjectAddon
 	userGrants      []*UserGrant
 
 	canCreate map[string]*CanCreateResponse
@@ -75,6 +77,13 @@ func (s *store) SetOrgs(orgs []*Org) {
 	for _, o := range orgs {
 		s.orgs[o.ID] = o
 	}
+}
+
+// SetRegions sets the regions. By default, there is one, "test-region".
+func (s *store) SetRegions(regions []*Region) {
+	s.Lock()
+	defer s.Unlock()
+	s.regions = regions
 }
 
 func (s *store) SetCanCreate(orgID string, r *CanCreateResponse) {
