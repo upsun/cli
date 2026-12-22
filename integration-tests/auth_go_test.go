@@ -437,7 +437,7 @@ func TestAuthChannel_Terminated(t *testing.T) {
 	t.Cleanup(func() { _ = os.RemoveAll(tmp) })
 
 	f := newGoAuthCommandFactory(t, apiServer.URL, authServer.URL)
-	f.extraEnv = append(f.extraEnv, "TMPDIR="+tmp, EnvPrefix+"TMP=")
+	f.extraEnv = append(f.extraEnv, EnvPrefix+"TMP="+tmp)
 	cmd := f.buildCommand("auth:info", "id", "--refresh")
 	require.NoError(t, cmd.Start())
 	t.Cleanup(func() {
@@ -452,7 +452,7 @@ func TestAuthChannel_Terminated(t *testing.T) {
 		releaseOnce()
 		require.Fail(t, "no user request")
 	}
-	sockets, err := filepath.Glob(filepath.Join(tmp, "cli-auth-*"))
+	sockets, err := filepath.Glob(filepath.Join(tmp, "*", "cli-auth-*"))
 	require.NoError(t, err)
 	require.Len(t, sockets, 1)
 
@@ -464,7 +464,7 @@ func TestAuthChannel_Terminated(t *testing.T) {
 	ws, ok := exitErr.Sys().(syscall.WaitStatus)
 	require.True(t, ok)
 	assert.True(t, ws.Signaled() && ws.Signal() == syscall.SIGTERM, "status: %v", ws)
-	left, err := filepath.Glob(filepath.Join(tmp, "cli-auth-*"))
+	left, err := filepath.Glob(filepath.Join(tmp, "*", "cli-auth-*"))
 	require.NoError(t, err)
 	require.Equal(t, sockets, left, "the socket's directory is left")
 
@@ -472,7 +472,7 @@ func TestAuthChannel_Terminated(t *testing.T) {
 	old := time.Now().Add(-2 * time.Minute)
 	require.NoError(t, os.Chtimes(sockets[0], old, old))
 	f.Run("auth:info", "id")
-	left, err = filepath.Glob(filepath.Join(tmp, "cli-auth-*"))
+	left, err = filepath.Glob(filepath.Join(tmp, "*", "cli-auth-*"))
 	require.NoError(t, err)
 	assert.Empty(t, left, "the socket directories must be removed")
 }
