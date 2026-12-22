@@ -52,14 +52,16 @@ class ActivityMonitor
 
     /**
      * Add both the --no-wait and --wait options.
+     *
+     * @param string $defaultNote Describes when --wait is the default (outside hooks).
      */
-    public function addWaitOptions(InputDefinition $definition): void
+    public function addWaitOptions(InputDefinition $definition, string $defaultNote = 'default'): void
     {
         $definition->addOption(new InputOption('no-wait', 'W', InputOption::VALUE_NONE, 'Do not wait for the operation to complete'));
         if ($this->detectRunningInHook()) {
             $definition->addOption(new InputOption('wait', null, InputOption::VALUE_NONE, 'Wait for the operation to complete'));
         } else {
-            $definition->addOption(new InputOption('wait', null, InputOption::VALUE_NONE, 'Wait for the operation to complete (default)'));
+            $definition->addOption(new InputOption('wait', null, InputOption::VALUE_NONE, sprintf('Wait for the operation to complete (%s)', $defaultNote)));
         }
     }
 
@@ -739,7 +741,7 @@ class ActivityMonitor
      * @param callable(): T $request
      * @return T
      */
-    private function withRetry(callable $request): mixed
+    public function withRetry(callable $request): mixed
     {
         $start = \microtime(true);
         $delay = 1;
