@@ -186,8 +186,16 @@ func TestSubscriptionInfoReadErrors(t *testing.T) {
 	}
 	assert.Equal(t, 10240, apiHandler.ProjectAddon(subInfoProjectID, "storage").Quantity)
 
-	apiHandler.FailNext("GET", subInfoPath, http.StatusNotFound, mockapi.Problem(http.StatusNotFound, "not found"))
+	// Failing to reload the project is not reported as an add-ons error.
+	apiHandler.FailNext("GET", "/projects/"+subInfoProjectID, http.StatusForbidden,
+		mockapi.Problem(http.StatusForbidden, "project error"))
 	_, stderr, err := f.RunCombinedOutput("subscription:info", "-p", subInfoProjectID)
+	assert.Error(t, err)
+	assert.Contains(t, stderr, "project error")
+	assert.NotContains(t, stderr, warning)
+
+	apiHandler.FailNext("GET", subInfoPath, http.StatusNotFound, mockapi.Problem(http.StatusNotFound, "not found"))
+	_, stderr, err = f.RunCombinedOutput("subscription:info", "-p", subInfoProjectID)
 	assertExitCode(t, 1, err)
 	assert.Contains(t, stderr, "Project not found: "+subInfoProjectID)
 }

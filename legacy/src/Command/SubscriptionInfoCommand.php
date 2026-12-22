@@ -177,13 +177,17 @@ class SubscriptionInfoCommand extends CommandBase
         $addonProperties = [...self::QUANTITY_ADDONS, ...self::SKU_ADDONS, 'environment_options', 'hipaa'];
         if ($property === null || in_array($property, $addonProperties, true)) {
             try {
-                $values = array_merge($values, $this->getAddonValues($project, $property));
+                $addons = $this->getAddons($project);
             } catch (RequestException $e) {
                 // List the other properties if the add-ons are not accessible.
                 if ($property !== null || !in_array($e->getResponse()?->getStatusCode(), [403, 404], true)) {
                     throw $e;
                 }
                 $this->stdErr->writeln('<comment>Warning:</comment> the properties that depend on add-ons could not be loaded.');
+                $addons = null;
+            }
+            if ($addons !== null) {
+                $values = array_merge($values, $this->getAddonValues($project, $addons, $property));
             }
         }
         $regionId = $values['project_region'] ?? null;
@@ -217,13 +221,13 @@ class SubscriptionInfoCommand extends CommandBase
     /**
      * Returns the properties that depend on the project's add-ons.
      *
+     * @param array<string, array{sku?: string, quantity?: int, plan_options?: array<string, int[]>}> $addons
      * @param string|null $property The top-level property needed, or null for all of them.
      *
      * @return array<string, mixed>
      */
-    private function getAddonValues(Project $project, ?string $property): array
+    private function getAddonValues(Project $project, array $addons, ?string $property): array
     {
-        $addons = $this->getAddons($project);
         $values = [];
         foreach (self::SKU_ADDONS as $type) {
             $values[$type] = $addons[$type]['sku'] ?? null;
