@@ -133,6 +133,12 @@ func TestSubscriptionInfoRead(t *testing.T) {
 	assertExitCode(t, 1, err)
 	assert.Contains(t, stderr, "Subscription not found: 999")
 
+	// The user licenses are not read from the cached project.
+	project := subscriptionInfoProject(5120)
+	project.Subscription.UserLicenses = 5
+	apiHandler.SetProjects([]*mockapi.Project{project})
+	assert.Equal(t, "5\n", f.Run("subscription:info", "-p", subInfoProjectID, "user_licenses"))
+
 	assert.Empty(t, apiHandler.Requests("GET", "/subscriptions/*"))
 	assert.Empty(t, apiHandler.Requests("GET", "/organizations/*/subscriptions/*"))
 }

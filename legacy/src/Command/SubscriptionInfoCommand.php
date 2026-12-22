@@ -173,7 +173,7 @@ class SubscriptionInfoCommand extends CommandBase
 
         $addonProperties = [...self::QUANTITY_ADDONS, ...self::SKU_ADDONS, 'environment_options', 'hipaa'];
         if ($property === null || in_array($property, $addonProperties, true)) {
-            $values = array_merge($values, $this->getAddonValues($project));
+            $values = array_merge($values, $this->getAddonValues($project, $property));
         }
         $regionId = $values['project_region'] ?? null;
         if (is_string($regionId) && $regionId !== '' && ($property === null || in_array($property, self::REGION_PROPERTIES, true))) {
@@ -206,9 +206,11 @@ class SubscriptionInfoCommand extends CommandBase
     /**
      * Returns the properties that depend on the project's add-ons.
      *
+     * @param string|null $property The top-level property needed, or null for all of them.
+     *
      * @return array<string, mixed>
      */
-    private function getAddonValues(Project $project): array
+    private function getAddonValues(Project $project, ?string $property): array
     {
         $addons = $this->getAddons($project);
         $values = [];
@@ -221,7 +223,8 @@ class SubscriptionInfoCommand extends CommandBase
         }
 
         // Without an add-on, the project has the plan's allowance. The cached project may have a previous plan.
-        if (!isset($addons['environments'], $addons['storage'])) {
+        $needed = $property === null ? self::QUANTITY_ADDONS : array_intersect(self::QUANTITY_ADDONS, [$property]);
+        if (array_diff($needed, array_keys($addons))) {
             $project->refresh();
         }
         /** @var array{environments?: int, storage?: int, user_licenses?: int, resources?: array{development?: array{max_environments?: ?int}}} $allowance */
