@@ -22,6 +22,8 @@ type ProjectAddon struct {
 	Links       HalLinks         `json:"_links,omitempty"`
 }
 
+const addonStatusActive = "active"
+
 // SetProjectAddons sets the add-ons of a project.
 func (s *store) SetProjectAddons(projectID string, addons []*ProjectAddon) {
 	s.Lock()
@@ -107,7 +109,7 @@ func (h *Handler) handlePatchProjectAddon(w http.ResponseWriter, req *http.Reque
 		writeProblem(w, http.StatusNotFound, errors.New("add-on not found"))
 		return
 	}
-	if a.Status != "active" {
+	if a.Status != addonStatusActive {
 		writeProblem(w, http.StatusForbidden, errors.New("addon is not active"))
 		return
 	}

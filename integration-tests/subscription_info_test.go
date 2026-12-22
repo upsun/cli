@@ -19,19 +19,10 @@ const (
 	subInfoPath      = "/organizations/org-id/projects/" + subInfoProjectID
 )
 
-// newSubscriptionInfoAPI returns a mock API with a project, in a fixed organization and a green region.
-func newSubscriptionInfoAPI(t *testing.T) *mockapi.Handler {
-	apiHandler := mockapi.NewHandler(t)
-	apiHandler.SetMyUser(&mockapi.User{ID: "my-user-id"})
-	apiHandler.SetOrgs([]*mockapi.Org{makeOrg("org-id", "acme", "ACME", "my-user-id", "fixed")})
-	apiHandler.SetRegions([]*mockapi.Region{{
-		ID:                  "region-1",
-		Label:               "Region 1",
-		Endpoint:            "https://region-1.example.com/api",
-		EnvironmentalImpact: mockapi.EnvironmentalImpact{Green: true},
-	}})
+// subscriptionInfoProject returns a project whose plan includes an amount of storage, in MiB.
+func subscriptionInfoProject(storage int) *mockapi.Project {
 	created := time.Date(2014, 4, 1, 10, 0, 0, 0, time.UTC)
-	apiHandler.SetProjects([]*mockapi.Project{{
+	return &mockapi.Project{
 		ID:           subInfoProjectID,
 		Title:        "My Project",
 		Region:       "region-1",
@@ -43,10 +34,24 @@ func newSubscriptionInfoAPI(t *testing.T) *mockapi.Handler {
 		UpdatedAt:    created,
 		Links:        mockapi.MakeHALLinks("self=/projects/" + subInfoProjectID),
 		Subscription: mockapi.ProjectSubscriptionInfo{
-			LicenseURI: "/licenses/123456", Environments: 3, Storage: 5120, UserLicenses: 4,
+			LicenseURI: "/licenses/123456", Environments: 3, Storage: storage, UserLicenses: 4,
 		},
 		SubscriptionID: "123456",
+	}
+}
+
+// newSubscriptionInfoAPI returns a mock API with a project, in a fixed organization and a green region.
+func newSubscriptionInfoAPI(t *testing.T) *mockapi.Handler {
+	apiHandler := mockapi.NewHandler(t)
+	apiHandler.SetMyUser(&mockapi.User{ID: "my-user-id"})
+	apiHandler.SetOrgs([]*mockapi.Org{makeOrg("org-id", "acme", "ACME", "my-user-id", "fixed")})
+	apiHandler.SetRegions([]*mockapi.Region{{
+		ID:                  "region-1",
+		Label:               "Region 1",
+		Endpoint:            "https://region-1.example.com/api",
+		EnvironmentalImpact: mockapi.EnvironmentalImpact{Green: true},
 	}})
+	apiHandler.SetProjects([]*mockapi.Project{subscriptionInfoProject(5120)})
 	apiHandler.SetUserGrants([]*mockapi.UserGrant{{
 		ResourceID: subInfoProjectID, ResourceType: "project", OrganizationID: "org-id", UserID: "my-user-id",
 		Permissions: []string{"admin"},
@@ -142,8 +147,12 @@ func TestSubscriptionInfoPlanAllowance(t *testing.T) {
 
 	assert.Equal(t, "5120\n", f.Run("subscription:info", "-p", subInfoProjectID, "storage"))
 	assert.Equal(t, "3\n", f.Run("subscription:info", "-p", subInfoProjectID, "environments"))
+
+	// The allowance is not read from the cached project, as the plan may have changed.
+	apiHandler.SetProjects([]*mockapi.Project{subscriptionInfoProject(6144)})
+	assert.Equal(t, "6144\n", f.Run("subscription:info", "-p", subInfoProjectID, "storage"))
 	output := f.Run("subscription:info", "-p", subInfoProjectID, "--format", "plain")
-	assert.Contains(t, output, "\nstorage\t5120\n")
+	assert.Contains(t, output, "\nstorage\t6144\n")
 	assert.NotContains(t, output, "\ngreen\t")
 }
 
@@ -170,13 +179,14 @@ func TestSubscriptionInfoUpdate(t *testing.T) {
 		name     string
 		property string
 		status   string // The status of the existing add-on, if any.
+		quantity int    // The quantity of the existing add-on.
 		method   string
 		path     string
 	}{
-		{"storage", "storage", "active", "PATCH", subInfoPath + "/addons/a1"},
-		{"environments", "environments", "active", "PATCH", subInfoPath + "/addons/a1"},
-		{"no add-on", "storage", "", "POST", subInfoPath + "/addons"},
-		{"failed add-on", "storage", "failed", "POST", subInfoPath + "/addons"},
+		{"storage", "storage", "active", 10240, "PATCH", subInfoPath + "/addons/a1"},
+		{"environments", "environments", "active", 10240, "PATCH", subInfoPath + "/addons/a1"},
+		{"no add-on", "storage", "", 0, "POST", subInfoPath + "/addons"},
+		{"failed add-on", "storage", "failed", 20480, "POST", subInfoPath + "/addons"},
 	}
 	for _, c := range addonCases {
 		t.Run(c.name, func(t *testing.T) {
@@ -184,7 +194,7 @@ func TestSubscriptionInfoUpdate(t *testing.T) {
 			apiHandler := newSubscriptionInfoAPI(t)
 			var addons []*mockapi.ProjectAddon
 			if c.status != "" {
-				addons = append(addons, &mockapi.ProjectAddon{ID: "a1", Type: c.property, Status: c.status, Quantity: 1})
+				addons = append(addons, &mockapi.ProjectAddon{ID: "a1", Type: c.property, Status: c.status, Quantity: c.quantity})
 			}
 			apiHandler.SetProjectAddons(subInfoProjectID, addons)
 			f := serveAPI(t, apiHandler)
@@ -194,6 +204,7 @@ func TestSubscriptionInfoUpdate(t *testing.T) {
 			addon := apiHandler.ProjectAddon(subInfoProjectID, c.property)
 			require.NotNil(t, addon)
 			assert.Equal(t, 20480, addon.Quantity)
+			assert.NotEqual(t, "failed", addon.Status)
 			assert.Len(t, apiHandler.Requests(c.method, c.path), 1)
 		})
 	}

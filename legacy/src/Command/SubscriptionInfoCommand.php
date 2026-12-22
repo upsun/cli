@@ -121,7 +121,7 @@ class SubscriptionInfoCommand extends CommandBase
 
         $value = Argument::stringOrNull($input, 'value');
         if ($value !== null) {
-            return $this->setProperty($property, $value, $resource, $project);
+            return $this->setProperty($property, $value, $resource, $project ?: null);
         }
 
         $value = match ($property) {
@@ -175,24 +175,27 @@ class SubscriptionInfoCommand extends CommandBase
         if ($property === null || in_array($property, $addonProperties, true)) {
             $values = array_merge($values, $this->getAddonValues($project));
         }
-        if (isset($values['project_region']) && ($property === null || in_array($property, self::REGION_PROPERTIES, true))) {
-            $values = array_merge($values, $this->getRegionValues($values['project_region'], $project->id));
+        $regionId = $values['project_region'] ?? null;
+        if (is_string($regionId) && $regionId !== '' && ($property === null || in_array($property, self::REGION_PROPERTIES, true))) {
+            $values = array_merge($values, $this->getRegionValues($regionId, $project->id));
         }
 
         return new OrgProject($values, $orgProject->getUri(), $this->api->getHttpClient());
     }
 
     /**
-     * Returns a project's add-ons, by type.
+     * Returns a project's add-ons, by type, except failed ones, which have no effect.
      *
-     * @return array<string, array<string, mixed>>
+     * @return array<string, array{id: string, type: string, status: string, sku?: string, quantity?: int, plan_options?: array<string, int[]>}>
      */
     private function getAddons(Project $project): array
     {
         $response = $this->api->getHttpClient()->request('GET', $this->getAddonsUrl($project));
+        /** @var array{items?: list<array{id: string, type: string, status: string, sku?: string, quantity?: int, plan_options?: array<string, int[]>}>} $data */
         $data = (array) Utils::jsonDecode((string) $response->getBody(), true);
+        $addons = array_filter($data['items'] ?? [], fn(array $addon): bool => $addon['status'] !== 'failed');
 
-        return array_column($data['items'] ?? [], null, 'type');
+        return array_column($addons, null, 'type');
     }
 
     private function getAddonsUrl(Project $project): string
@@ -217,7 +220,11 @@ class SubscriptionInfoCommand extends CommandBase
             $values['environment_options'] = $addons['environments']['plan_options'];
         }
 
-        // Without an add-on, the project has the plan's allowance.
+        // Without an add-on, the project has the plan's allowance. The cached project may have a previous plan.
+        if (!isset($addons['environments'], $addons['storage'])) {
+            $project->refresh();
+        }
+        /** @var array{environments?: int, storage?: int, user_licenses?: int, resources?: array{development?: array{max_environments?: ?int}}} $allowance */
         $allowance = $project->getProperty('subscription', false) ?: [];
         $allowance['environments'] ??= $allowance['resources']['development']['max_environments'] ?? null;
         foreach (self::QUANTITY_ADDONS as $type) {
@@ -245,6 +252,7 @@ class SubscriptionInfoCommand extends CommandBase
         if (!$region) {
             return [];
         }
+        /** @var array{label?: string, endpoint?: string, environmental_impact?: array{green?: bool}} $data */
         $data = $region->getData();
         $values = ['green' => $data['environmental_impact']['green'] ?? false];
         if (isset($data['label'])) {
@@ -286,10 +294,9 @@ class SubscriptionInfoCommand extends CommandBase
             $this->stdErr->writeln("Property not writable: <error>$property</error>");
             return 1;
         }
-        if ($type === 'boolean' && $value === 'false') {
-            $value = false;
+        if ($type === 'int') {
+            $value = (int) $value;
         }
-        settype($value, $type);
         $currentValue = $resource->getProperty($property, false);
         if ($currentValue === $value) {
             $this->stdErr->writeln(
@@ -343,8 +350,7 @@ class SubscriptionInfoCommand extends CommandBase
 
         $url = $this->getAddonsUrl($project);
         $addon = $this->getAddons($project)[$property] ?? null;
-        // A failed add-on can only be replaced.
-        if ($addon === null || $addon['status'] === 'failed') {
+        if ($addon === null) {
             $client->request('POST', $url, ['json' => ['type' => $property, 'quantity' => $value]]);
         } else {
             $client->request('PATCH', $url . '/' . rawurlencode($addon['id']), ['json' => ['quantity' => $value]]);
