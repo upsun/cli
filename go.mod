@@ -10,6 +10,7 @@ require (
 	github.com/alecthomas/chroma/v2 v2.27.0
 	github.com/briandowns/spinner v1.23.2
 	github.com/charmbracelet/x/ansi v0.12.1
+	github.com/creack/pty v1.1.24
 	github.com/dlclark/regexp2/v2 v2.15.0
 	github.com/fatih/color v1.19.0
 	github.com/getkin/kin-openapi v0.154.0

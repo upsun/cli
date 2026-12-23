@@ -9,13 +9,16 @@ import (
 	"errors"
 	"fmt"
 	"html"
+	"io"
 	"net"
 	"net/http"
 	"net/url"
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
+	"unicode"
 
 	"github.com/fatih/color"
 	"github.com/spf13/cobra"
@@ -46,6 +49,10 @@ func newBrowserLoginCommand(cnf *config.Config) *cobra.Command {
 			"It launches a temporary local website which redirects you to log in if necessary, "+
 			"and then captures the resulting authorization code.\n\n"+
 			"Your system's default browser will be used. You can override this using the --browser option.\n\n"+
+			"If no browser can be opened, e.g. on a remote machine, the command shows a URL. Open it in a browser on "+
+			"any machine. If the browser then fails to load a page on 127.0.0.1, copy the full URL of that page, and "+
+			"paste it into the terminal. To log in this way when a browser is available (e.g. with X11 forwarding), "+
+			"use --browser 0.\n\n"+
 			"Alternatively, to log in using an API token (without a browser), run: %s auth:api-token-login\n\n%s",
 			cnf.Application.Name, exe, nonInteractiveAuthHelp(cnf)),
 		RunE: func(cmd *cobra.Command, _ []string) error {
@@ -135,7 +142,6 @@ func runBrowserLogin(cmd *cobra.Command, cnf *config.Config, m *auth.Manager, op
 	}
 	localURL := "http://" + listener.Addr().String()
 
-	verifier := randomString()
 	prompt := "consent"
 	if opts.force {
 		prompt = "consent select_account"
@@ -146,12 +152,15 @@ func runBrowserLogin(cmd *cobra.Command, cnf *config.Config, m *auth.Manager, op
 		authorize: m.Settings.AuthorizeURL,
 		clientID:  m.Settings.ClientID,
 		state:     randomString(),
-		challenge: pkceChallenge(verifier),
+		verifier:  randomString(),
 		prompt:    prompt,
 		methods:   opts.methods,
 		maxAge:    opts.maxAge,
 		result:    make(chan loginResult, 1),
 	}
+	canPaste := !opts.pipe && stdinIsTerminal(cmd)
+	paste := canPaste && !canOpenURLs(opts.browser)
+	ls.pasteMode = paste
 	srv := &http.Server{Handler: ls, ReadHeaderTimeout: 10 * time.Second}
 	go func() { _ = srv.Serve(listener) }()
 	defer func() {
@@ -166,6 +175,17 @@ func runBrowserLogin(cmd *cobra.Command, cnf *config.Config, m *auth.Manager, op
 	case opts.browser != "0" && openURL(localURL, opts.browser):
 		fmt.Fprintf(stderr, "Opened URL: %s\n", color.GreenString(localURL))
 		fmt.Fprintln(stderr, "Please use the browser to log in.")
+	case paste || canPaste && ls.switchToPaste():
+		if !paste {
+			fmt.Fprintln(stderr, "The browser command failed. If it opened a page, close that page: "+
+				"it cannot complete the login.")
+			fmt.Fprintln(stderr)
+		}
+		paste = true
+		fmt.Fprintln(stderr, "Please open the following URL in a browser and log in:")
+		fmt.Fprintln(stderr, color.GreenString(ls.authorizeURL()))
+	case canPaste:
+		debugLogf("The browser command failed, but the login is complete")
 	default:
 		fmt.Fprintln(stderr, "Please open the following URL in a browser and log in:")
 		fmt.Fprintln(stderr, color.GreenString(localURL))
@@ -176,14 +196,17 @@ func runBrowserLogin(cmd *cobra.Command, cnf *config.Config, m *auth.Manager, op
 	fmt.Fprintln(stderr, "  If you need to quit, use Ctrl+C.")
 	fmt.Fprintln(stderr)
 
-	var res loginResult
-	select {
-	case res = <-ls.result:
-	case <-time.After(loginTimeout):
-		fmt.Fprintln(stderr, "Login timed out after 30 minutes")
+	var pasteInput io.Reader
+	if paste {
+		pasteInput = cmd.InOrStdin()
+		fmt.Fprintln(stderr, "If the browser fails to load a page on 127.0.0.1, copy the full URL of that page from the "+
+			"address bar, and paste it here.")
+		fmt.Fprintln(stderr, color.YellowString("Paste this URL only into this terminal. Never send it to anyone."))
 		fmt.Fprintln(stderr)
-	case <-ctx.Done():
-		return ctx.Err()
+	}
+	res, pending, err := waitForLogin(ctx, ls, pasteInput, stderr, loginTimeout)
+	if err != nil {
+		return err
 	}
 	// Allow a little time for the final page to be displayed in the browser.
 	time.Sleep(100 * time.Millisecond)
@@ -193,14 +216,14 @@ func runBrowserLogin(cmd *cobra.Command, cnf *config.Config, m *auth.Manager, op
 		fmt.Fprintln(stderr)
 		switch {
 		case res.err != "" && res.errDescription != "":
-			fmt.Fprintln(stderr, "  OAuth 2.0 error: "+color.RedString(res.err))
-			fmt.Fprintln(stderr, "  Description: "+res.errDescription)
+			fmt.Fprintln(stderr, "  OAuth 2.0 error: "+color.RedString(stripControl(res.err)))
+			fmt.Fprintln(stderr, "  Description: "+stripControl(res.errDescription))
 			if res.errHint != "" {
-				fmt.Fprintln(stderr, "  Hint: "+res.errHint)
+				fmt.Fprintln(stderr, "  Hint: "+stripControl(res.errHint))
 			}
 			fmt.Fprintln(stderr)
 		case res.errDescription != "":
-			fmt.Fprintln(stderr, res.errDescription)
+			fmt.Fprintln(stderr, stripControl(res.errDescription))
 			fmt.Fprintln(stderr)
 		}
 		fmt.Fprintln(stderr, "Please try again.")
@@ -208,10 +231,12 @@ func runBrowserLogin(cmd *cobra.Command, cnf *config.Config, m *auth.Manager, op
 	}
 
 	fmt.Fprintln(stderr, "Login information received. Verifying...")
-	entry, err := m.OAuth.ExchangeCode(ctx, res.code, verifier, localURL)
+	entry, err := m.OAuth.ExchangeCode(ctx, res.code, res.verifier, localURL)
 	if err != nil {
 		return fmt.Errorf("failed to exchange the authorization code: %w", err)
 	}
+	// This comes after the exchange, because the code expires quickly.
+	finishRead(pending, stderr)
 	if err := saveLogin(cmd, cnf, m, entry, ""); err != nil {
 		return err
 	}
@@ -225,6 +250,83 @@ func runBrowserLogin(cmd *cobra.Command, cnf *config.Config, m *auth.Manager, op
 			color.YellowString(m.Settings.ClientID))
 	}
 	return nil
+}
+
+// inputLine is the result of reading a line of input.
+type inputLine struct {
+	text string
+	err  error
+}
+
+// waitForLogin waits for a response from the local server or, if input is not nil, for a pasted redirect URL.
+// It returns an empty result on a timeout. If pending is not nil, a read of the input has not finished: see finishRead.
+func waitForLogin(ctx context.Context, ls *loginServer, input io.Reader, stderr io.Writer, timeout time.Duration) (
+	res loginResult, pending <-chan inputLine, err error,
+) {
+	if input != nil {
+		pending = startRead(input)
+	}
+	timer := time.NewTimer(timeout)
+	defer timer.Stop()
+	for {
+		select {
+		case res := <-ls.result:
+			return res, pending, nil
+		case line := <-pending:
+			if line.err != nil {
+				debugLogf("Failed to read the input: %s", line.err)
+				fmt.Fprintln(stderr, "Cannot read a pasted URL. Still waiting for the browser.")
+				pending = nil
+				continue
+			}
+			if ls.receivePastedURL(line.text) {
+				return <-ls.result, nil, nil
+			}
+			fmt.Fprintln(stderr, "This URL is not valid for this login. "+
+				"Copy the full URL from the address bar, and paste it here.")
+			pending = startRead(input)
+		case <-timer.C:
+			fmt.Fprintf(stderr, "Login timed out after %.0f minutes\n\n", timeout.Minutes())
+			return loginResult{}, pending, nil
+		case <-ctx.Done():
+			return loginResult{}, pending, ctx.Err()
+		}
+	}
+}
+
+// startRead reads a line in the background.
+func startRead(input io.Reader) <-chan inputLine {
+	ch := make(chan inputLine, 1)
+	go func() {
+		text, err := readLine(input)
+		ch <- inputLine{text: text, err: err}
+	}()
+	return ch
+}
+
+// finishRead waits for a pending read of the input to finish, and discards the line. A terminal read cannot be
+// canceled, and it would take the answer to the next question, including one asked by the legacy CLI.
+func finishRead(pending <-chan inputLine, stderr io.Writer) {
+	if pending == nil {
+		return
+	}
+	select {
+	case <-pending:
+		return
+	default:
+	}
+	fmt.Fprintln(stderr, "Press Enter to continue.")
+	<-pending
+}
+
+// stripControl removes control characters, so that text from a request cannot send commands to the terminal.
+func stripControl(s string) string {
+	return strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) {
+			return -1
+		}
+		return r
+	}, s)
 }
 
 // saveLogin logs out of the previous session, saves the new tokens, and runs the legacy CLI's post-login steps.
@@ -304,7 +406,7 @@ func pkceChallenge(verifier string) string {
 }
 
 type loginResult struct {
-	code                         string
+	code, verifier               string
 	err, errDescription, errHint string
 }
 
@@ -314,12 +416,17 @@ type loginServer struct {
 	localURL  string
 	authorize string
 	clientID  string
-	state     string
-	challenge string
 	prompt    string
 	methods   []string
 	maxAge    *int
 	result    chan loginResult
+
+	// mu guards the fields below, once the server has started. Only the command changes them.
+	mu       sync.Mutex
+	state    string
+	verifier string
+	// pasteMode means that the terminal shows the authorization URL, so the local page must not.
+	pasteMode bool
 }
 
 type loginPage struct {
@@ -350,16 +457,15 @@ func (s *loginServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *loginServer) handle(q url.Values) *loginPage {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	switch {
 	case q.Has("state") && q.Has("code"):
 		// The response after a successful OAuth 2.0 redirect.
-		if q.Get("state") != s.state {
-			return s.reportError("Invalid state parameter", "", "", false)
+		r, _ := s.receive(q)
+		if r.code == "" {
+			return errorPage(&r)
 		}
-		if q.Has("code_challenge") && q.Get("code_challenge") != s.challenge {
-			return s.reportError("Invalid returned code_challenge parameter", "", "", true)
-		}
-		s.send(loginResult{code: q.Get("code")})
 		return &loginPage{
 			status:   http.StatusFound,
 			location: s.localURL + "/?done",
@@ -372,8 +478,14 @@ func (s *loginServer) handle(q url.Values) *loginPage {
 			content: "<p>You can return to the command line</p>",
 		}
 	case q.Has("error"):
-		// Only an error with the right state ends the login, so that other pages cannot.
-		return s.reportError(q.Get("error_description"), q.Get("error"), q.Get("error_hint"), q.Get("state") == s.state)
+		r, _ := s.receive(q)
+		return errorPage(&r)
+	case s.pasteMode:
+		return &loginPage{
+			status:  http.StatusOK,
+			title:   "Log in",
+			content: "<p>Open the URL shown in the terminal</p>",
+		}
 	}
 	authURL := s.authorizeURL()
 	return &loginPage{
@@ -383,28 +495,72 @@ func (s *loginServer) handle(q url.Values) *loginPage {
 	}
 }
 
-// send reports a result to the command, once.
-func (s *loginServer) send(r loginResult) {
-	select {
-	case s.result <- r:
-	default:
+// checkResponse reads the parameters of an OAuth 2.0 redirect, and reports whether they end the login.
+// Only a response with the right state does, so that other pages cannot.
+func (s *loginServer) checkResponse(q url.Values) (r loginResult, ends bool) {
+	validState := q.Get("state") == s.state
+	switch {
+	case !q.Has("code"):
+		return loginResult{
+			err: q.Get("error"), errDescription: q.Get("error_description"), errHint: q.Get("error_hint"),
+		}, validState && q.Get("error") != ""
+	case !validState:
+		return loginResult{errDescription: "Invalid state parameter"}, false
+	case q.Has("code_challenge") && q.Get("code_challenge") != pkceChallenge(s.verifier):
+		return loginResult{errDescription: "Invalid returned code_challenge parameter"}, true
+	case q.Get("code") == "":
+		return loginResult{errDescription: "Missing authorization code"}, false
 	}
+	return loginResult{code: q.Get("code"), verifier: s.verifier}, true
 }
 
-// reportError shows an error page, and if send is set, ends the login with the error.
-func (s *loginServer) reportError(message, oauthErr, hint string, send bool) *loginPage {
+// receivePastedURL receives a redirect URL that the user pasted, and reports whether it ends the login.
+func (s *loginServer) receivePastedURL(pasted string) bool {
+	u, err := url.Parse(strings.TrimSpace(pasted))
+	if err != nil || u.Scheme+"://"+u.Host != s.localURL || (u.Path != "" && u.Path != "/") {
+		return false
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	_, ends := s.receive(u.Query())
+	return ends
+}
+
+// switchToPaste makes the login continue with a pasted URL, after a browser command failed. It starts a new
+// authorization request, as the local page showed the first one. It returns false if the login already has a result.
+func (s *loginServer) switchToPaste() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if len(s.result) > 0 {
+		return false
+	}
+	s.state, s.verifier = randomString(), randomString()
+	s.pasteMode = true
+	return true
+}
+
+// receive checks a response, and reports it to the command if it ends the login. Only the first one counts.
+func (s *loginServer) receive(q url.Values) (r loginResult, ends bool) {
+	r, ends = s.checkResponse(q)
+	if ends {
+		select {
+		case s.result <- r:
+		default:
+		}
+	}
+	return r, ends
+}
+
+func errorPage(r *loginResult) *loginPage {
 	p := &loginPage{status: http.StatusUnauthorized, title: "Error"}
-	if oauthErr != "" {
-		p.content += `<p class="error"><code>` + html.EscapeString(oauthErr) + `</code></p>`
+	if r.err != "" {
+		p.content += `<p class="error"><code>` + html.EscapeString(r.err) + `</code></p>`
 	}
-	if message != "" {
-		p.content += `<p class="error">` + html.EscapeString(message) + `</p>`
+	if r.errDescription != "" {
+		p.content += `<p class="error">` + html.EscapeString(r.errDescription) + `</p>`
 	}
-	if hint != "" {
-		p.content += `<p class="error error-hint">` + html.EscapeString(hint) + `</p>`
-	}
-	if send && (message != "" || oauthErr != "" || hint != "") {
-		s.send(loginResult{err: oauthErr, errDescription: message, errHint: hint})
+	if r.errHint != "" {
+		p.content += `<p class="error error-hint">` + html.EscapeString(r.errHint) + `</p>`
 	}
 	p.content += "<p>Please try again</p>"
 	return p
@@ -417,7 +573,7 @@ func (s *loginServer) authorizeURL() string {
 		"client_id":             {s.clientID},
 		"prompt":                {s.prompt},
 		"response_type":         {"code"},
-		"code_challenge":        {s.challenge},
+		"code_challenge":        {pkceChallenge(s.verifier)},
 		"code_challenge_method": {"S256"},
 		"scope":                 {"offline_access"},
 	}

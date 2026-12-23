@@ -121,6 +121,10 @@ func isInteractive(cmd *cobra.Command) bool {
 	if _, ok := os.LookupEnv("SHELL_INTERACTIVE"); ok {
 		return true
 	}
+	return stdinIsTerminal(cmd)
+}
+
+func stdinIsTerminal(cmd *cobra.Command) bool {
 	f, ok := cmd.InOrStdin().(*os.File)
 	return ok && term.IsTerminal(int(f.Fd()))
 }
