@@ -29,6 +29,14 @@ type runningLogin struct {
 // startBrowserLogin starts auth:browser-login, and waits for the URL of its local server.
 func startBrowserLogin(t *testing.T, f *cmdFactory, args ...string) *runningLogin {
 	t.Helper()
+	l := startLogin(t, f, args...)
+	l.localURL = l.waitForOutput(t, regexp.MustCompile(`http://127\.0\.0\.1:\d+`))
+	return l
+}
+
+// startLogin starts auth:browser-login.
+func startLogin(t *testing.T, f *cmdFactory, args ...string) *runningLogin {
+	t.Helper()
 	cmd := f.buildCommand(append([]string{"auth:browser-login"}, args...)...)
 	l := &runningLogin{exited: make(chan struct{})}
 	cmd.Stdout, cmd.Stderr = &l.stdout, &l.stderr
@@ -48,14 +56,20 @@ func startBrowserLogin(t *testing.T, f *cmdFactory, args ...string) *runningLogi
 			<-l.exited
 		}
 	})
-	re := regexp.MustCompile(`http://127\.0\.0\.1:\d+`)
-	if !assert.Eventually(t, func() bool {
-		l.localURL = re.FindString(l.stdout.String() + l.stderr.String())
-		return l.localURL != ""
-	}, 20*time.Second, 50*time.Millisecond) {
-		t.Fatalf("no local URL found in the output: %s", l.stderr.String())
-	}
 	return l
+}
+
+// waitForOutput waits until the output matches a pattern, and returns the match.
+func (l *runningLogin) waitForOutput(t *testing.T, re *regexp.Regexp) string {
+	t.Helper()
+	var match string
+	if !assert.Eventually(t, func() bool {
+		match = re.FindString(l.stdout.String() + l.stderr.String())
+		return match != ""
+	}, 20*time.Second, 50*time.Millisecond) {
+		t.Fatalf("%s not found in the output: %s", re, l.stderr.String())
+	}
+	return match
 }
 
 // wait waits for the command to exit, and returns its output and error.

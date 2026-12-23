@@ -90,6 +90,8 @@ upsun get <project>    # Clone a project's repository
 upsun list             # List all commands
 ```
 
+On a remote machine, `upsun login` shows a URL to open in a browser on your own machine. If the browser then fails to load a page on `127.0.0.1`, paste the full URL of that page into the terminal.
+
 For more, see the [CLI documentation](https://developer.upsun.com/cli).
 
 ## Upgrade
