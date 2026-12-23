@@ -176,6 +176,11 @@ func runBrowserLogin(cmd *cobra.Command, cnf *config.Config, m *auth.Manager, op
 		fmt.Fprintf(stderr, "Opened URL: %s\n", color.GreenString(localURL))
 		fmt.Fprintln(stderr, "Please use the browser to log in.")
 	case paste || canPaste && ls.switchToPaste():
+		if !paste {
+			fmt.Fprintln(stderr, "The browser command failed. If it opened a page, close that page: "+
+				"it cannot complete the login.")
+			fmt.Fprintln(stderr)
+		}
 		paste = true
 		fmt.Fprintln(stderr, "Please open the following URL in a browser and log in:")
 		fmt.Fprintln(stderr, color.GreenString(ls.authorizeURL()))

@@ -99,6 +99,7 @@ func TestAuthBrowserLogin_Paste(t *testing.T) {
 	require.NoError(t, err)
 	assert.Contains(t, stderr, "You are logged in.")
 	assert.NotContains(t, stderr, "Press Enter")
+	assert.NotContains(t, stderr, "The browser command failed")
 	assert.NotContains(t, stderr, "wrong-code")
 	assert.NotContains(t, stderr, redirectURL)
 	assert.Equal(t, "access-token-1", f.Run("auth:token", "--no-warn"))
@@ -200,6 +201,7 @@ func TestAuthBrowserLogin_BrowserFails(t *testing.T) {
 			writeBrowser(t, `curl -fsS -o /dev/null -w '%{redirect_url}' "$1" > '`+firstURLFile+`'`))
 		authURL := l.waitForAuthorizeURL(t)
 		l.waitForOutput(t, regexp.MustCompile(regexp.QuoteMeta(pasteHelp)))
+		assert.Contains(t, l.stderr.String(), "The browser command failed. If it opened a page, close that page")
 
 		// The browser may have opened the first URL, which is no longer valid.
 		firstURL, err := os.ReadFile(firstURLFile)
