@@ -137,6 +137,28 @@ func TestAuthBrowserLogin_PasteCallback(t *testing.T) {
 	assert.NoFileExists(t, filepath.Join(f.home, ".ssh", "config"))
 }
 
+// TestAuthBrowserLogin_PipeInTerminal checks that --pipe prints the local URL, which starts the login, even if the
+// command could ask for a pasted URL.
+func TestAuthBrowserLogin_PipeInTerminal(t *testing.T) {
+	t.Parallel()
+	authServer := mockapi.NewAuthServer(t)
+	defer authServer.Close()
+	apiServer := newMyUserAPI(t)
+	defer apiServer.Close()
+
+	f := newInteractiveGoAuthFactory(t, apiServer.URL, authServer.URL)
+	f.useTerminal()
+	l := startBrowserLogin(t, f, "--pipe")
+	assert.Equal(t, authServer.URL+"/oauth2/authorize", strings.Split(l.authorizeURL(t).String(), "?")[0])
+
+	l.logIn(t)
+	stdout, stderr, err := l.wait(t)
+	require.NoError(t, err)
+	assert.Equal(t, l.localURL+"\n", stdout)
+	assert.NotContains(t, stderr, pasteHelp)
+	assert.NotContains(t, stderr, "Press Enter")
+}
+
 // TestAuthBrowserLogin_PasteEndsLogin checks the pasted URLs that end the login without success.
 func TestAuthBrowserLogin_PasteEndsLogin(t *testing.T) {
 	t.Parallel()
