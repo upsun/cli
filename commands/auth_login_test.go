@@ -60,7 +60,7 @@ func TestLoginServer(t *testing.T) {
 	}
 }
 
-func TestLoginServer_ParsePastedURL(t *testing.T) {
+func TestLoginServer_ReceivePastedURL(t *testing.T) {
 	success := loginResult{code: "c", verifier: "v"}
 	cases := []struct {
 		name     string
@@ -88,13 +88,22 @@ func TestLoginServer_ParsePastedURL(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			r, ends := newTestLoginServer().parsePastedURL(c.pasted)
-			assert.Equal(t, c.wantEnds, ends)
+			ls := newTestLoginServer()
+			require.Equal(t, c.wantEnds, ls.receivePastedURL(c.pasted))
+			require.Equal(t, c.wantEnds, len(ls.result) == 1)
 			if c.wantEnds {
-				assert.Equal(t, c.want, r)
+				assert.Equal(t, c.want, <-ls.result)
 			}
 		})
 	}
+}
+
+func TestLoginServer_FirstResponseWins(t *testing.T) {
+	ls := newTestLoginServer()
+	ls.handle(url.Values{"code": {"c"}, "state": {"s"}})
+	ls.receivePastedURL("http://127.0.0.1:5555/?error=access_denied&state=s")
+	assert.Equal(t, loginResult{code: "c", verifier: "v"}, <-ls.result)
+	assert.Empty(t, ls.result)
 }
 
 func TestLoginServer_SwitchToPaste(t *testing.T) {
@@ -109,11 +118,9 @@ func TestLoginServer_SwitchToPaste(t *testing.T) {
 		require.NoError(t, err)
 		assert.NotEqual(t, before.Query().Get("state"), after.Query().Get("state"))
 		assert.NotEqual(t, before.Query().Get("code_challenge"), after.Query().Get("code_challenge"))
-		_, ends := ls.parsePastedURL("http://127.0.0.1:5555/?code=c&state=s")
-		assert.False(t, ends, "the first state must not be accepted")
-		r, ends := ls.parsePastedURL("http://127.0.0.1:5555/?code=c&state=" + after.Query().Get("state"))
-		assert.True(t, ends)
-		assert.Equal(t, after.Query().Get("code_challenge"), pkceChallenge(r.verifier))
+		assert.False(t, ls.receivePastedURL("http://127.0.0.1:5555/?code=c&state=s"), "the first state must not be accepted")
+		require.True(t, ls.receivePastedURL("http://127.0.0.1:5555/?code=c&state="+after.Query().Get("state")))
+		assert.Equal(t, after.Query().Get("code_challenge"), pkceChallenge((<-ls.result).verifier))
 	})
 
 	t.Run("keeps a result that has arrived", func(t *testing.T) {
@@ -144,12 +151,14 @@ func TestWaitForLogin(t *testing.T) {
 	t.Run("waits for the callback after the end of the input", func(t *testing.T) {
 		ls := newTestLoginServer()
 		r, w := io.Pipe()
+		require.NoError(t, w.Close())
+		// The callback arrives only after the message about the input.
+		stderrReader, stderrWriter := io.Pipe()
 		go func() {
-			_ = w.Close()
-			time.Sleep(50 * time.Millisecond)
+			_, _ = readLine(stderrReader)
 			ls.handle(url.Values{"code": {"c"}, "state": {"s"}})
 		}()
-		res, pending, err := waitForLogin(t.Context(), ls, r, io.Discard, time.Minute)
+		res, pending, err := waitForLogin(t.Context(), ls, r, stderrWriter, time.Minute)
 		require.NoError(t, err)
 		assert.Equal(t, success, res)
 		assert.Nil(t, pending)

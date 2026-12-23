@@ -279,8 +279,9 @@ func waitForLogin(ctx context.Context, ls *loginServer, input io.Reader, stderr 
 				pending = nil
 				continue
 			}
-			if res, ok := ls.parsePastedURL(line.text); ok {
-				return res, nil, nil
+			if ls.receivePastedURL(line.text) {
+				pending = nil
+				continue
 			}
 			fmt.Fprintln(stderr, "This URL is not valid for this login. "+
 				"Copy the full URL from the address bar, and paste it here.")
@@ -462,10 +463,7 @@ func (s *loginServer) handle(q url.Values) *loginPage {
 	switch {
 	case q.Has("state") && q.Has("code"):
 		// The response after a successful OAuth 2.0 redirect.
-		r, ends := s.checkResponse(q)
-		if ends {
-			s.send(&r)
-		}
+		r, _ := s.receive(q)
 		if r.code == "" {
 			return errorPage(&r)
 		}
@@ -481,10 +479,7 @@ func (s *loginServer) handle(q url.Values) *loginPage {
 			content: "<p>You can return to the command line</p>",
 		}
 	case q.Has("error"):
-		r, ends := s.checkResponse(q)
-		if ends {
-			s.send(&r)
-		}
+		r, _ := s.receive(q)
 		return errorPage(&r)
 	case s.pasteMode:
 		return &loginPage{
@@ -520,15 +515,16 @@ func (s *loginServer) checkResponse(q url.Values) (r loginResult, ends bool) {
 	return loginResult{code: q.Get("code"), verifier: s.verifier}, true
 }
 
-// parsePastedURL reads a redirect URL that the user pasted, and reports whether it ends the login.
-func (s *loginServer) parsePastedURL(pasted string) (r loginResult, ends bool) {
+// receivePastedURL receives a redirect URL that the user pasted, and reports whether it ends the login.
+func (s *loginServer) receivePastedURL(pasted string) bool {
 	u, err := url.Parse(strings.TrimSpace(pasted))
 	if err != nil || u.Scheme+"://"+u.Host != s.localURL || (u.Path != "" && u.Path != "/") {
-		return loginResult{}, false
+		return false
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.checkResponse(u.Query())
+	_, ends := s.receive(u.Query())
+	return ends
 }
 
 // switchToPaste makes the login continue with a pasted URL, after a browser command failed. It starts a new
@@ -544,12 +540,16 @@ func (s *loginServer) switchToPaste() bool {
 	return true
 }
 
-// send reports a result to the command, once.
-func (s *loginServer) send(r *loginResult) {
-	select {
-	case s.result <- *r:
-	default:
+// receive checks a response, and reports it to the command if it ends the login. Only the first one counts.
+func (s *loginServer) receive(q url.Values) (r loginResult, ends bool) {
+	r, ends = s.checkResponse(q)
+	if ends {
+		select {
+		case s.result <- r:
+		default:
+		}
 	}
+	return r, ends
 }
 
 func errorPage(r *loginResult) *loginPage {

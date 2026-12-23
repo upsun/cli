@@ -81,7 +81,8 @@ func TestAuthBrowserLogin_Paste(t *testing.T) {
 
 	f := newInteractiveGoAuthFactory(t, apiServer.URL, authServer.URL)
 	terminal := f.useTerminal()
-	l := startLogin(t, f, "--browser=0")
+	// No display is available, as on a remote machine.
+	l := startLogin(t, f)
 	redirectURL := authorize(t, l.waitForAuthorizeURL(t))
 	l.waitForOutput(t, regexp.MustCompile(regexp.QuoteMeta(pasteHelp)))
 
@@ -115,8 +116,9 @@ func TestAuthBrowserLogin_PasteCallback(t *testing.T) {
 	defer apiServer.Close()
 
 	f := newInteractiveGoAuthFactory(t, apiServer.URL, authServer.URL)
-	// Ask whether to write ~/.ssh/config.
-	f.extraEnv = append(f.extraEnv, EnvPrefix+"API_WRITE_USER_SSH_CONFIG=")
+	// Make the legacy CLI ask whether to write ~/.ssh/config.
+	// A display is available (e.g. with X11 forwarding), but --browser=0 disables the browser.
+	f.extraEnv = append(f.extraEnv, EnvPrefix+"API_WRITE_USER_SSH_CONFIG=", "DISPLAY=:0")
 	terminal := f.useTerminal()
 	l := startLogin(t, f, "--browser=0")
 	redirectURL := authorize(t, l.waitForAuthorizeURL(t))
@@ -134,6 +136,7 @@ func TestAuthBrowserLogin_PasteCallback(t *testing.T) {
 	_, stderr, err := l.wait(t)
 	require.NoError(t, err)
 	assert.Contains(t, stderr, "You are logged in.")
+	assert.NotContains(t, stderr, "The browser command failed")
 	assert.NoFileExists(t, filepath.Join(f.home, ".ssh", "config"))
 }
 
