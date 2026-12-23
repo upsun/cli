@@ -280,8 +280,7 @@ func waitForLogin(ctx context.Context, ls *loginServer, input io.Reader, stderr 
 				continue
 			}
 			if ls.receivePastedURL(line.text) {
-				pending = nil
-				continue
+				return <-ls.result, nil, nil
 			}
 			fmt.Fprintln(stderr, "This URL is not valid for this login. "+
 				"Copy the full URL from the address bar, and paste it here.")
