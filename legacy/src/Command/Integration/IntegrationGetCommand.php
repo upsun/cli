@@ -53,7 +53,7 @@ class IntegrationGetCommand extends IntegrationCommandBase
             }
 
             $formatter = $this->propertyFormatter;
-            $output->writeln($formatter->format($value, $property));
+            $output->writeln($formatter->format($value, $property), OutputInterface::OUTPUT_RAW);
 
             return 0;
         }

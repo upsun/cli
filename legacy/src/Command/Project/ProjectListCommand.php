@@ -151,7 +151,7 @@ class ProjectListCommand extends CommandBase
 
         // Display a simple list of project IDs, if --pipe is used.
         if (Option::bool($input, 'pipe')) {
-            $output->writeln(\array_map(fn(BasicProjectInfo $info): string => $info->id, $projects));
+            $output->writeln(\array_map(fn(BasicProjectInfo $info): string => $info->id, $projects), OutputInterface::OUTPUT_RAW);
 
             return 0;
         }

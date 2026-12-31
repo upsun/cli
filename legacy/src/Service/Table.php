@@ -408,6 +408,8 @@ class Table implements InputConfiguringInterface
     /**
      * Renders CSV output.
      *
+     * Cells are output exactly, so they must not contain console markup.
+     *
      * @param array<array<int|string, string|int|float|TableCell>|TableSeparator> $rows
      * @param array<int|string, string|TableCell> $header
      */
@@ -422,11 +424,13 @@ class Table implements InputConfiguringInterface
         // breaks, but these do not play nicely with POSIX shells whose
         // default internal field separator (IFS) does not account for CR. So
         // the line break character is forced as LF.
-        $this->output->write((new Csv($delimiter, "\n"))->format($rows));
+        $this->output->write((new Csv($delimiter, "\n"))->format($rows), false, OutputInterface::OUTPUT_RAW);
     }
 
     /**
      * Render plain, line-based output.
+     *
+     * Cells are output exactly, so they must not contain console markup.
      *
      * @param array<array<int|string, string|int|float|TableCell>|TableSeparator> $rows
      * @param array<int|string, string|TableCell> $header
@@ -438,7 +442,7 @@ class Table implements InputConfiguringInterface
         }
         // Remove TableSeparator objects.
         $rows = array_filter($rows, '\\is_array');
-        $this->output->write((new PlainFormat())->format($rows));
+        $this->output->write((new PlainFormat())->format($rows), false, OutputInterface::OUTPUT_RAW);
     }
 
     /**

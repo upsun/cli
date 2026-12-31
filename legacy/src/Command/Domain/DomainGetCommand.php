@@ -77,7 +77,7 @@ class DomainGetCommand extends DomainCommandBase
 
         if ($property = Option::stringOrNull($input, 'property')) {
             $value = $this->api->getNestedProperty($domain, $property);
-            $output->writeln($this->propertyFormatter->format($value, $property));
+            $output->writeln($this->propertyFormatter->format($value, $property), OutputInterface::OUTPUT_RAW);
 
             return 0;
         }
