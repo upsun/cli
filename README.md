@@ -107,6 +107,8 @@ Upgrade with the tool you installed the CLI with:
 
 Regular system package updates (e.g. `sudo apt update && sudo apt upgrade`) also upgrade the CLI.
 
+If your package manager does not find a version newer than 5.9.0, see [Switching from Cloudsmith](docs/install.md#switching-from-cloudsmith).
+
 ### Update notifications
 
 When a newer release is available, the CLI prints the upgrade command for your
