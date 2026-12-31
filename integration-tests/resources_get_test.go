@@ -68,6 +68,12 @@ func TestResourcesGet_Filters(t *testing.T) {
 			args:    []string{"--service", "app*", "--type", "golang"},
 			wantOut: "app\napp--mail\napp--queue",
 		},
+		{
+			name:    "services of different types and type",
+			args:    []string{"--service", "app", "--service", "db", "--type", "mariadb"},
+			wantOut: "db",
+		},
+		{name: "all services and type", args: []string{"--service", "*", "--type", "redis"}, wantOut: "cache"},
 		{name: "cpu type", args: []string{"--cpu-type", "guaranteed"}},
 		{
 			name:       "unknown worker",
