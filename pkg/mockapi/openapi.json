@@ -1308,7 +1308,7 @@
           "Blackfire Monitoring"
         ],
         "summary": "Get server monitoring overview",
-        "description": "Returns time-series server monitoring data for the specified metrics (wall time, memory usage, peak memory usage, CPU load, stdout, requests per minute). Includes alert evaluations and APM quota usage. Data points contain metric values aggregated at the requested granularity.",
+        "description": "Returns time-series server monitoring data for the specified metrics (wall time, peak memory usage, CPU load, stdout, requests per minute). Includes alert evaluations and APM quota usage. Data points contain metric values aggregated at the requested granularity.",
         "operationId": "blackfire_server_global",
         "parameters": [
           {
@@ -1358,7 +1358,7 @@
           {
             "name": "keys[]",
             "in": "query",
-            "description": "Metrics to retrieve (wall time, memory usage, peak memory, CPU load, stdout, requests per minute)",
+            "description": "Metrics to retrieve (wall time, peak memory, CPU load, stdout, requests per minute)",
             "required": true,
             "style": "form",
             "explode": true,
@@ -1368,7 +1368,6 @@
                 "type": "string",
                 "enum": [
                   "wt",
-                  "mu",
                   "pmu",
                   "load",
                   "stdout",
@@ -1742,13 +1741,6 @@
                                 "type": "number",
                                 "format": "float",
                                 "example": 89698.03,
-                                "nullable": true
-                              },
-                              "mu": {
-                                "description": "Memory usage in bytes",
-                                "type": "number",
-                                "format": "float",
-                                "example": 4521234,
                                 "nullable": true
                               },
                               "pmu": {
@@ -4926,7 +4918,7 @@
           "Blackfire Profiling"
         ],
         "summary": "Get recommendation statistics",
-        "description": "Returns recommendation statistics for the environment, optionally\nfiltered by transaction. Proxied from the Blackfire API. Each\nrecommendation includes the constraint details, occurrence count, and\nlinks to the latest profile and documentation.\n\nThe `transaction` filter uses the same transaction name as the profile\nlist (\"List profiling results\"): the `controller-name`\nheader that the Blackfire probe records with each profile, either\ndetected from the framework or set explicitly with the probe's\nset-transaction-name API.\n",
+        "description": "Returns recommendation statistics for the environment, optionally filtered by transaction. Proxied from the Blackfire API. Each recommendation includes the constraint details, occurrence count, and links to the latest profile and documentation.\n\nThe `transaction` filter uses the same transaction name as the profile list (\"List profiling results\"): the `controller-name` header that the Blackfire probe records with each profile, either detected from the framework or set explicitly with the probe's set-transaction-name API.",
         "operationId": "blackfire_profiles_recommendations",
         "parameters": [
           {
@@ -5318,7 +5310,7 @@
           "Blackfire Profiling"
         ],
         "summary": "List profiling results",
-        "description": "Returns a paginated list of profiles for the environment, optionally\nfiltered by transaction name. Proxied from the Blackfire API.\n\nA profile's transaction name is the `controller-name` header that the\nBlackfire probe records with each profile. The probe detects it\nautomatically from the framework's controller or route, or you can set\nit explicitly with `\\BlackfireProbe::setTransactionName()` (PHP) or\n`blackfire.probe.set_transaction_name()` (Python). An explicitly set\nname overrides the detected one.\n\nThe `transaction` filter matches this value exactly, while the `url`\nfilter performs a wildcard search that also covers the transaction\nname. Profiles for which no transaction name was detected or set\ncannot be found with the `transaction` filter.\n",
+        "description": "Returns a paginated list of profiles for the environment, optionally filtered by transaction name. Proxied from the Blackfire API.\n\nA profile's transaction name is the `controller-name` header that the Blackfire probe records with each profile. The probe detects it automatically from the framework's controller or route, or you can set it explicitly with the `setTransactionName()` method of the `\\BlackfireProbe` class (PHP) or with `blackfire.probe.set_transaction_name()` (Python). An explicitly set name overrides the detected one.\n\nThe `transaction` filter matches this value exactly, while the `url` filter performs a wildcard search that also covers the transaction name. Profiles with no transaction name never match a `transaction` value that contains a non-whitespace character.",
         "operationId": "blackfire_profiles_list",
         "parameters": [
           {
@@ -5361,18 +5353,6 @@
             "schema": {
               "type": "integer",
               "default": null,
-              "minimum": 1
-            }
-          },
-          {
-            "name": "limit",
-            "in": "query",
-            "description": "Number of profiles per page.",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "default": null,
-              "maximum": 100,
               "minimum": 1
             }
           },
@@ -5514,8 +5494,10 @@
           {
             "name": "items_per_page",
             "in": "query",
+            "description": "Number of items per page.",
             "required": false,
             "schema": {
+              "description": "Number of items per page.",
               "type": "integer",
               "default": null,
               "maximum": 100,
@@ -10011,6 +9993,55 @@
         ],
         "summary": "Deploy an environment",
         "description": "Trigger a controlled [manual deployment](https://docs.upsun.com/learn/overview/build-deploy.html#manual-deployment)\nto release all the staged changes\n"
+      }
+    },
+    "/projects/{projectId}/environments/{environmentId}/edge-refresh": {
+      "post": {
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "name": "projectId"
+          },
+          {
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "name": "environmentId"
+          }
+        ],
+        "operationId": "refresh-environment-edge",
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AcceptedResponse"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "description": "",
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EnvironmentEdgeRefreshInput"
+              }
+            }
+          }
+        },
+        "tags": [
+          "Environment"
+        ]
       }
     },
     "/projects/{projectId}/environments/{environmentId}/initialize": {
@@ -17647,9 +17678,6 @@
                   "region"
                 ],
                 "properties": {
-                  "organization_id": {
-                    "$ref": "#/components/schemas/OrganizationID"
-                  },
                   "region": {
                     "$ref": "#/components/schemas/RegionID"
                   },
@@ -39001,6 +39029,17 @@
         },
         "additionalProperties": false
       },
+      "EnvironmentEdgeRefreshInput": {
+        "type": "object",
+        "properties": {
+          "purge": {
+            "type": "boolean",
+            "title": "Purge edge cache",
+            "description": "Purge the edge cache for the environment's hostnames"
+          }
+        },
+        "additionalProperties": false
+      },
       "EnvironmentInitializeInput": {
         "type": "object",
         "properties": {
@@ -39081,7 +39120,7 @@
           "safe": {
             "type": "boolean",
             "title": "Safe maintenance redeploy",
-            "description": "Redeploy even if the last state update was not successful, and always upgrade the service images"
+            "description": "Redeploy the current deployment with upgraded service images, without rebuilding from the latest code"
           }
         },
         "additionalProperties": false
@@ -43851,6 +43890,11 @@
             "title": "Native git transfer",
             "description": "Serve clones and fetches with git upload-pack instead of dulwich."
           },
+          "deployment_target_notifications": {
+            "type": "boolean",
+            "title": "Deployment target notifications",
+            "description": "Send a notification when an environment starts or stops using an enterprise deployment target."
+          },
           "enable_routes_tracing": {
             "type": "boolean",
             "title": "Enable routes tracing",
@@ -43908,6 +43952,15 @@
             ],
             "title": "Domain claim store",
             "description": "Where the project's domain claims are held: in the region (regional) or in the store shared by every region (global)."
+          },
+          "domain_claim_level": {
+            "type": "string",
+            "enum": [
+              "org",
+              "project"
+            ],
+            "title": "Domain claim level",
+            "description": "Who the project's domain claims are held for in the global store: the project, or its organization, so that any project in it can use the domains without proving their ownership."
           },
           "enable_guaranteed_resources": {
             "type": "boolean",
@@ -44125,12 +44178,18 @@
                 "nullable": true,
                 "title": "Development Domain Template",
                 "description": "The template of the development domain of the environments the third-party edge is enabled for, can include {project} and {environment} placeholders. Null means the project's development_domain_template."
+              },
+              "purge_cache_on_deploy": {
+                "type": "boolean",
+                "title": "Purge Cache on Deploy",
+                "description": "Whether deployments purge the environment's cached content at the edge. False leaves it: a full purge sends all traffic back to the origin at once, which can bring a busy origin down. Some deployments purge even when it is false: a pause or a resume, and one that turns HTTP access control on or turns the cache off on a route."
               }
             },
             "required": [
               "allowed",
               "enabled_for_new_environments",
-              "development_domain_template"
+              "development_domain_template",
+              "purge_cache_on_deploy"
             ],
             "additionalProperties": false,
             "title": "Edge Settings",
@@ -44199,6 +44258,7 @@
           "enable_explicit_empty_routes",
           "validation_engine",
           "native_git_transfer",
+          "deployment_target_notifications",
           "enable_routes_tracing",
           "image_deployment_validation",
           "support_generic_images",
@@ -44207,6 +44267,7 @@
           "disable_agent_error_reporter",
           "requires_domain_ownership",
           "domain_claim_store",
+          "domain_claim_level",
           "enable_guaranteed_resources",
           "git_server",
           "activity_logs_max_size",
@@ -44352,6 +44413,19 @@
             "nullable": true,
             "title": "Maintenance window configuration",
             "description": "Configuration for the maintenance window schedule"
+          },
+          "edge": {
+            "type": "object",
+            "properties": {
+              "purge_cache_on_deploy": {
+                "type": "boolean",
+                "title": "Purge Cache on Deploy",
+                "description": "Whether deployments purge the environment's cached content at the edge. False leaves it: a full purge sends all traffic back to the origin at once, which can bring a busy origin down. Some deployments purge even when it is false: a pause or a resume, and one that turns HTTP access control on or turns the cache off on a route."
+              }
+            },
+            "additionalProperties": false,
+            "title": "Edge Settings",
+            "description": "Third-party edge provider configuration for this project."
           }
         },
         "additionalProperties": false
