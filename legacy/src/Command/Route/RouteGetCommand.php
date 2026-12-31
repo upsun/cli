@@ -132,7 +132,7 @@ class RouteGetCommand extends CommandBase
             $originalUrl = $this->questionHelper->choose($items, 'Enter a number to choose a route:', $default);
         }
 
-        if (!$selectedRoute && $originalUrl !== null && $originalUrl !== '') {
+        if (!$selectedRoute && $originalUrl !== '') {
             foreach ($routes as $route) {
                 if ($route->original_url === $originalUrl) {
                     $selectedRoute = $route;
