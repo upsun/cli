@@ -32,7 +32,8 @@ push() {
 }
 
 # Upload one RPM, and check that dnf accepts it with the configuration that Cloudsmith gives to users, before the rest.
-push rpm platformsh/upsun-cli/any-distro/any-version "$rpm_dir/upsun-cli_${VERSION}_linux_${host_arch}.rpm"
+first_rpm="$rpm_dir/upsun-cli_${VERSION}_linux_${host_arch}.rpm"
+push rpm platformsh/upsun-cli/any-distro/any-version "$first_rpm"
 docker run --rm -e VERSION="$VERSION" fedora:41 bash -euc '
   curl -fsSL "https://dl.cloudsmith.io/public/platformsh/upsun-cli/config.rpm.txt?distro=fedora&codename=41" \
     > /etc/yum.repos.d/platformsh-upsun-cli.repo
@@ -50,11 +51,14 @@ docker run --rm -e VERSION="$VERSION" fedora:41 bash -euc '
 
 # upload <repository> <package> <binary>
 upload() {
-  local repo=$1 package=$2 binary=$3 arch
+  local repo=$1 package=$2 binary=$3 arch rpm
   for arch in amd64 arm64; do
     push deb "platformsh/$repo/any-distro/any-version" "dist/${package}_${VERSION}_linux_${arch}.deb"
     push alpine "platformsh/$repo/alpine/any-version" "dist/${package}_${VERSION}_linux_${arch}.apk"
-    push rpm "platformsh/$repo/any-distro/any-version" "$rpm_dir/${package}_${VERSION}_linux_${arch}.rpm"
+    rpm="$rpm_dir/${package}_${VERSION}_linux_${arch}.rpm"
+    if [[ "$rpm" != "$first_rpm" ]]; then
+      push rpm "platformsh/$repo/any-distro/any-version" "$rpm"
+    fi
     push raw "platformsh/$repo" "dist/${binary}_${VERSION}_linux_${arch}.tar.gz" --version "$VERSION"
   done
 }
