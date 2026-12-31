@@ -10,6 +10,7 @@ use Platformsh\Cli\Console\Argument;
 use Platformsh\Cli\Console\Option;
 use Platformsh\Cli\Service\GitDataApi;
 use Platformsh\Client\Model\Environment;
+use Symfony\Component\Console\Formatter\OutputFormatter;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
@@ -95,13 +96,11 @@ class RepoCommandBase extends CommandBase
                     $object['type'],
                     $object['sha'],
                     $object['path'],
-                ));
+                ), OutputInterface::OUTPUT_RAW);
             } else {
-                $format = '%s';
-                if ($object['type'] === 'tree') {
-                    $format = '<fg=cyan>%s/</>';
-                }
-                $output->writeln(sprintf($format, $object['path']));
+                $isTree = $object['type'] === 'tree';
+                $path = OutputFormatter::escape(sprintf($isTree ? '%s/' : '%s', $object['path']));
+                $output->writeln($isTree ? '<fg=cyan>' . $path . '</>' : $path);
             }
         }
 

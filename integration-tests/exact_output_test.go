@@ -2,6 +2,8 @@ package tests
 
 import (
 	"encoding/base64"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
@@ -81,6 +83,26 @@ func TestExactPropertyOutput(t *testing.T) {
 			} {
 				assert.Equal(t, value+"\n", s.factory.Run(append(args, "--ansi")...), args[0])
 			}
+		})
+	}
+}
+
+// TestExactCurlOutput checks that API responses are not changed.
+func TestExactCurlOutput(t *testing.T) {
+	t.Parallel()
+	authServer := mockapi.NewAuthServer(t)
+	t.Cleanup(authServer.Close)
+	for name, value := range taggedValues {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			apiServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				_, _ = w.Write([]byte(value))
+			}))
+			t.Cleanup(apiServer.Close)
+			f := newCommandFactory(t, apiServer.URL, authServer.URL)
+			// The response is buffered, unless retrying is disabled.
+			assert.Equal(t, value, f.Run("api:curl", "/test", "--ansi"))
+			assert.Equal(t, value, f.Run("api:curl", "/test", "--ansi", "--no-retry-401"))
 		})
 	}
 }

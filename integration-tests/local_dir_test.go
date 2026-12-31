@@ -3,6 +3,7 @@ package tests
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -39,4 +40,23 @@ func TestLocalDir(t *testing.T) {
 	_, stderr, err = f.RunCombinedOutput("local:dir")
 	assertExitCode(t, 2, err)
 	assert.Contains(t, stderr, "Project root not found.")
+}
+
+// TestLocalDirExactPath checks that a path that looks like the legacy CLI's console markup is not changed.
+func TestLocalDirExactPath(t *testing.T) {
+	t.Parallel()
+	if runtime.GOOS == "windows" {
+		t.Skip("file names cannot contain < or > on Windows")
+	}
+	parent, err := filepath.EvalSymlinks(t.TempDir())
+	require.NoError(t, err)
+	repo := filepath.Join(parent, "<info>repo")
+	require.NoError(t, os.Rename(initGitRepo(t), repo))
+	localDir := filepath.Join(repo, ".platform", "local")
+	require.NoError(t, os.MkdirAll(localDir, 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(localDir, "project.yaml"), []byte("id: abc123\n"), 0o644))
+
+	f := newCommandFactory(t, "", "")
+	f.dir = repo
+	assert.Equal(t, repo+"\n", f.Run("local:dir", "--ansi"))
 }
