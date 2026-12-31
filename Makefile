@@ -310,7 +310,7 @@ legacy/vendor/bin/phpstan: legacy/composer.lock
 
 .PHONY: clean
 clean: ## Remove the phar, command indexes, legacy dependencies and caches
-	rm -f $(ARCHIVES)/platform.phar $(ARCHIVES)/commands*.json legacy/config/cache/container.php
+	rm -f $(ARCHIVES)/platform.phar $(ARCHIVES)/commands*.json legacy/config/cache/container.php*
 	rm -rf legacy/vendor legacy/vendor-bin/box/vendor
 
 .PHONY: clean-all
