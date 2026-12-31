@@ -1,12 +1,18 @@
 #!/usr/bin/env bash
-# Upload a release's Linux packages to the old Cloudsmith repositories. The release workflow does not run this.
-# Get the packages first, e.g.: gh release download "v$VERSION" --repo upsun/cli --dir dist --pattern '*linux*'
+# Upload a release's Linux packages to the old Cloudsmith repositories, from the dist directory.
+# This is run by the cloudsmith.yml workflow, not for each release. It can be run again if it fails part of the way.
 set -euo pipefail
 
 if [[ -z "${VERSION:-}" ]]; then
   echo "Error: VERSION environment variable is not set. Please set VERSION (e.g., '1.2.3') before running cloudsmith.sh." >&2
   exit 1
 fi
+
+case "$(uname -m)" in
+  x86_64) host_arch=amd64 ;;
+  aarch64 | arm64) host_arch=arm64 ;;
+  *) echo "Error: unsupported architecture: $(uname -m)" >&2; exit 1 ;;
+esac
 
 # Our RPMs are signed with a key that these repositories' users do not have. Remove the signatures from copies of the
 # packages, so that Cloudsmith signs them with its own key.
@@ -19,28 +25,39 @@ trap 'rm -rf "$rpm_dir"' EXIT
 cp dist/{platformsh,upsun}-cli_"${VERSION}"_linux_{amd64,arm64}.rpm "$rpm_dir"
 rpmsign --delsign "$rpm_dir"/*.rpm
 
-# Upload Platform.sh packages
-cloudsmith push deb platformsh/cli/any-distro/any-version dist/platformsh-cli_${VERSION}_linux_arm64.deb
-cloudsmith push deb platformsh/cli/any-distro/any-version dist/platformsh-cli_${VERSION}_linux_amd64.deb
+push() {
+  local format=$1
+  shift
+  cloudsmith push "$format" --republish "$@"
+}
 
-cloudsmith push alpine platformsh/cli/alpine/any-version dist/platformsh-cli_${VERSION}_linux_amd64.apk
-cloudsmith push alpine platformsh/cli/alpine/any-version dist/platformsh-cli_${VERSION}_linux_arm64.apk
+# Upload one RPM, and check that dnf accepts it with the configuration that Cloudsmith gives to users, before the rest.
+push rpm platformsh/upsun-cli/any-distro/any-version "$rpm_dir/upsun-cli_${VERSION}_linux_${host_arch}.rpm"
+docker run --rm -e VERSION="$VERSION" fedora:41 bash -euc '
+  curl -fsSL "https://dl.cloudsmith.io/public/platformsh/upsun-cli/config.rpm.txt?distro=fedora&codename=41" \
+    > /etc/yum.repos.d/platformsh-upsun-cli.repo
+  # The repository index may take a few minutes to update.
+  for i in {1..10}; do
+    if dnf install -y --refresh "upsun-cli-$VERSION"; then
+      upsun --version | grep -F "$VERSION"
+      exit
+    fi
+    sleep 30
+  done
+  echo "Error: dnf could not install upsun-cli $VERSION from Cloudsmith" >&2
+  exit 1
+'
 
-cloudsmith push rpm platformsh/cli/any-distro/any-version "$rpm_dir"/platformsh-cli_${VERSION}_linux_amd64.rpm
-cloudsmith push rpm platformsh/cli/any-distro/any-version "$rpm_dir"/platformsh-cli_${VERSION}_linux_arm64.rpm
+# upload <repository> <package> <binary>
+upload() {
+  local repo=$1 package=$2 binary=$3 arch
+  for arch in amd64 arm64; do
+    push deb "platformsh/$repo/any-distro/any-version" "dist/${package}_${VERSION}_linux_${arch}.deb"
+    push alpine "platformsh/$repo/alpine/any-version" "dist/${package}_${VERSION}_linux_${arch}.apk"
+    push rpm "platformsh/$repo/any-distro/any-version" "$rpm_dir/${package}_${VERSION}_linux_${arch}.rpm"
+    push raw "platformsh/$repo" "dist/${binary}_${VERSION}_linux_${arch}.tar.gz" --version "$VERSION"
+  done
+}
 
-cloudsmith push raw platformsh/cli dist/platform_${VERSION}_linux_amd64.tar.gz --version ${VERSION}
-cloudsmith push raw platformsh/cli dist/platform_${VERSION}_linux_arm64.tar.gz --version ${VERSION}
-
-# Upload Upsun packages
-cloudsmith push deb platformsh/upsun-cli/any-distro/any-version dist/upsun-cli_${VERSION}_linux_arm64.deb
-cloudsmith push deb platformsh/upsun-cli/any-distro/any-version dist/upsun-cli_${VERSION}_linux_amd64.deb
-
-cloudsmith push alpine platformsh/upsun-cli/alpine/any-version dist/upsun-cli_${VERSION}_linux_amd64.apk
-cloudsmith push alpine platformsh/upsun-cli/alpine/any-version dist/upsun-cli_${VERSION}_linux_arm64.apk
-
-cloudsmith push rpm platformsh/upsun-cli/any-distro/any-version "$rpm_dir"/upsun-cli_${VERSION}_linux_amd64.rpm
-cloudsmith push rpm platformsh/upsun-cli/any-distro/any-version "$rpm_dir"/upsun-cli_${VERSION}_linux_arm64.rpm
-
-cloudsmith push raw platformsh/upsun-cli dist/upsun_${VERSION}_linux_amd64.tar.gz --version ${VERSION}
-cloudsmith push raw platformsh/upsun-cli dist/upsun_${VERSION}_linux_arm64.tar.gz --version ${VERSION}
+upload cli platformsh-cli platform
+upload upsun-cli upsun-cli upsun
