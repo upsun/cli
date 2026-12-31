@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Upload a release's Linux packages to the old Cloudsmith repositories, from the dist directory.
 # This is run by the cloudsmith.yml workflow, not for each release.
-# Packages that are already there are not replaced, as the API key may not have permission for that.
+# It stops at a package that is already there: to run it again after a partial upload, first delete the uploaded packages
+# from Cloudsmith, or remove their uploads below.
 set -euo pipefail
 
 if [[ -z "${VERSION:-}" ]]; then
