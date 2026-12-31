@@ -28,8 +28,9 @@ const (
 	InstallDnf      InstallMethod = "dnf"
 	InstallYum      InstallMethod = "yum"
 	InstallApk      InstallMethod = "apk"
-	InstallPackage  InstallMethod = "package" // a system package, with an unknown package manager
-	InstallScript   InstallMethod = "script"  // the bash installer's raw method
+	InstallPackage  InstallMethod = "package"  // a system package, with an unknown package manager
+	InstallOldRepo  InstallMethod = "old-repo" // a system package, from a retired repository
+	InstallScript   InstallMethod = "script"   // the bash installer's raw method
 )
 
 // installProbe holds the (injectable) inputs to install-method detection.
@@ -45,7 +46,7 @@ type installProbe struct {
 	brewPrefix   func() (string, bool)
 	pkgName      string // the apt, dnf/yum and apk package, e.g. "upsun-cli"
 	pkgManager   func(exe string) InstallMethod
-	inRepo       func(m InstallMethod, pkg string) bool
+	repoStatus   func(m InstallMethod, pkg string) repoStatus
 }
 
 var (
@@ -79,7 +80,7 @@ func newInstallProbe(cnf *config.Config) *installProbe {
 		brewPrefix:   brewPrefix,
 		pkgName:      bin.Wrapper.PackageName,
 		pkgManager:   owningPackageManager,
-		inRepo:       packageInRepository,
+		repoStatus:   packageRepoStatus,
 	}
 }
 
@@ -135,16 +136,24 @@ func detectInstallMethod(p *installProbe) InstallMethod {
 // packageMethod returns the install method of the package manager that owns
 // the executable, or InstallUnknown if none does. It is InstallPackage unless
 // the package comes from an enabled repository: a downloaded package (e.g.
-// installed with "dpkg -i") cannot be upgraded with the package manager.
+// installed with "dpkg -i") cannot be upgraded with the package manager. It is
+// InstallOldRepo if only a retired repository has the package.
 func (p *installProbe) packageMethod() InstallMethod {
 	m := p.pkgManager(p.exe)
 	if m == InstallUnknown || m == InstallPackage {
 		return m
 	}
-	if p.pkgName == "" || !p.inRepo(m, p.pkgName) {
+	if p.pkgName == "" {
 		return InstallPackage
 	}
-	return m
+	switch p.repoStatus(m, p.pkgName) {
+	case repoActive:
+		return m
+	case repoRetired:
+		return InstallOldRepo
+	default:
+		return InstallPackage
+	}
 }
 
 // overrideMethod reads a forced install method from the environment or config.
