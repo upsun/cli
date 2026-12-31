@@ -123,6 +123,6 @@ class UserGetCommand extends CommandBase
         } else {
             $currentRole = $user instanceof ProjectAccess ? $user->role : $user->getProjectRole();
         }
-        $output->writeln($currentRole);
+        $output->writeln($currentRole, OutputInterface::OUTPUT_RAW);
     }
 }

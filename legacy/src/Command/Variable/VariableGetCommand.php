@@ -101,7 +101,7 @@ class VariableGetCommand extends CommandBase
                 }
                 return 1;
             }
-            $output->writeln($variable->value);
+            $output->writeln($variable->value, OutputInterface::OUTPUT_RAW);
 
             return 0;
         }

@@ -98,7 +98,7 @@ class EnvironmentUrlCommand extends CommandBase
     {
         // Just display the URLs if --browser is 0 or if --pipe is set.
         if (Option::bool($input, 'pipe') || Option::stringOrNull($input, 'browser') === '0') {
-            $output->writeln($urls);
+            $output->writeln($urls, OutputInterface::OUTPUT_RAW);
             return;
         }
         // Just display the URLs if there is no DISPLAY available or if there
@@ -111,11 +111,11 @@ class EnvironmentUrlCommand extends CommandBase
         }
         if (!$this->url->hasDisplay()) {
             $this->io->debug('Not opening URLs (no display found)');
-            $output->writeln($toDisplay);
+            $output->writeln($toDisplay, OutputInterface::OUTPUT_RAW);
             return;
         } elseif (!$this->url->canOpenUrls()) {
             $this->io->debug('Not opening URLs (no browser found)');
-            $output->writeln($toDisplay);
+            $output->writeln($toDisplay, OutputInterface::OUTPUT_RAW);
             return;
         }
 

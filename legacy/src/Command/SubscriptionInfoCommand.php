@@ -132,7 +132,7 @@ class SubscriptionInfoCommand extends CommandBase
             default => $this->api->getNestedProperty($resource, $property),
         };
 
-        $output->writeln($this->propertyFormatter->format($value, $property));
+        $output->writeln($this->propertyFormatter->format($value, $property), OutputInterface::OUTPUT_RAW);
 
         return 0;
     }

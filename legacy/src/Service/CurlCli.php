@@ -79,7 +79,7 @@ readonly class CurlCli implements InputConfiguringInterface
                     // Buffer stdout when we might need to retry on 401.
                     $stdoutBuffer .= $buffer;
                 } else {
-                    $output->write($buffer);
+                    $output->write($buffer, false, OutputInterface::OUTPUT_RAW);
                 }
                 return;
             }
@@ -123,7 +123,7 @@ readonly class CurlCli implements InputConfiguringInterface
 
         // Flush buffered stdout after the final request.
         if ($retryOn401 && $stdoutBuffer !== '') {
-            $output->write($stdoutBuffer);
+            $output->write($stdoutBuffer, false, OutputInterface::OUTPUT_RAW);
         }
 
         return $process->getExitCode() ?? 1;

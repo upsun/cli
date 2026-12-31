@@ -60,7 +60,7 @@ class LocalDirCommand extends CommandBase
             return 1;
         }
 
-        $output->writeln($dir);
+        $output->writeln($dir, OutputInterface::OUTPUT_RAW);
 
         return 0;
     }

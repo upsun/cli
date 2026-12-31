@@ -190,7 +190,7 @@ class EnvironmentListCommand extends CommandBase
         }
 
         if (Option::bool($input, 'pipe')) {
-            $output->writeln(array_keys($environments));
+            $output->writeln(array_keys($environments), OutputInterface::OUTPUT_RAW);
 
             return 0;
         }

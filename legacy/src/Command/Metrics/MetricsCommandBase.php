@@ -532,6 +532,7 @@ abstract class MetricsCommandBase extends CommandBase
     protected function buildRows(array $values, array $fieldMapping, Environment $environment): array
     {
         $sortServices = $this->getSortedServices($environment);
+        $machineReadable = $this->table->formatIsMachineReadable();
         $serviceTypes = [];
 
         $rows = [];
@@ -566,7 +567,7 @@ abstract class MetricsCommandBase extends CommandBase
                 $row['type'] = $this->propertyFormatter->format($serviceTypes[$service], 'service_type');
                 foreach ($fieldMapping as $field => $fieldDefinition) {
                     /* @var Field $fieldDefinition */
-                    $row[$field] = $fieldDefinition->format->format($this->getValueFromSource($byDimension, $fieldDefinition->value), $fieldDefinition->warn);
+                    $row[$field] = $fieldDefinition->format->format($this->getValueFromSource($byDimension, $fieldDefinition->value), $fieldDefinition->warn && !$machineReadable);
                 }
                 $rows[] = $row;
             }

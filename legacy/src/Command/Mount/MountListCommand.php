@@ -90,7 +90,7 @@ class MountListCommand extends CommandBase
         }
 
         if (Option::bool($input, 'paths')) {
-            $output->writeln(array_keys($mounts));
+            $output->writeln(array_keys($mounts), OutputInterface::OUTPUT_RAW);
 
             return 0;
         }

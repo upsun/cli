@@ -206,7 +206,7 @@ class EnvironmentHttpAccessCommand extends CommandBase
 
             $this->stdErr->writeln("Updated HTTP access settings for the environment <info>$environmentId</info>:");
 
-            $output->writeln($this->propertyFormatter->format($selectedEnvironment->http_access, 'http_access'));
+            $output->writeln($this->propertyFormatter->format($selectedEnvironment->http_access, 'http_access'), OutputInterface::OUTPUT_RAW);
 
             $success = true;
             if (!$result->countActivities()) {
@@ -220,7 +220,7 @@ class EnvironmentHttpAccessCommand extends CommandBase
         }
 
         $this->stdErr->writeln("HTTP access settings for the environment <info>$environmentId</info>:");
-        $output->writeln($this->propertyFormatter->format($selectedEnvironment->http_access, 'http_access'));
+        $output->writeln($this->propertyFormatter->format($selectedEnvironment->http_access, 'http_access'), OutputInterface::OUTPUT_RAW);
 
         return 0;
     }

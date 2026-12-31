@@ -103,7 +103,7 @@ class Url implements InputConfiguringInterface
 
         // Print the URL.
         if ($print) {
-            $this->output->writeln($url);
+            $this->output->writeln($url, OutputInterface::OUTPUT_RAW);
         }
 
         return $success;
