@@ -73,6 +73,25 @@ run_test "alpine:3.21 (upgrade)" "alpine:3.21" \
     "apk add -q --no-cache curl ca-certificates && curl -fsSL -o /tmp/old.apk ${old_url}.apk && apk add -q --allow-untrusted /tmp/old.apk && ${old_check} && " \
     --platform linux/amd64
 
+# Cloudsmith tests: install from the old repositories first, then check that the installer upgrades the CLI,
+# and that the command it prints removes those repositories.
+cloudsmith_url="https://dl.cloudsmith.io/public/platformsh/upsun-cli"
+check="upsun --version && test \"\$(upsun --version)\" != 'Upsun CLI 5.9.0' && sleep 1 \
+    && cmd=\$(sed -n 's/^ *Remove them by running (as root): \([^[:cntrl:]]*\).*/\1/p' /tmp/install.log) && echo \"\$cmd\" && test -n \"\$cmd\" && sh -c \"\$cmd\" \
+    && ! grep -rs cloudsmith /etc/apt/sources.list.d /etc/yum.repos.d /etc/apk/repositories"
+
+run_test "debian:bookworm (Cloudsmith)" "debian:bookworm" \
+    "apt-get update -qq && apt-get install -y -qq curl ca-certificates && echo 'deb [trusted=yes] ${cloudsmith_url}/deb/debian bookworm main' > /etc/apt/sources.list.d/platformsh-upsun-cli.list && apt-get update -qq && apt-get install -y -qq upsun-cli && " \
+    -e INSTALL_LOG=/tmp/install.log
+
+run_test "fedora:41 (Cloudsmith)" "fedora:41" \
+    "yum install -y -q curl && printf '[platformsh-upsun-cli]\nname=platformsh-upsun-cli\nbaseurl=${cloudsmith_url}/rpm/fedora/41/\$basearch\nenabled=1\ngpgcheck=0\n' > /etc/yum.repos.d/platformsh-upsun-cli.repo && yum install -y -q upsun-cli && " \
+    -e INSTALL_LOG=/tmp/install.log
+
+run_test "alpine:3.21 (Cloudsmith)" "alpine:3.21" \
+    "apk add -q --no-cache curl ca-certificates && echo '${cloudsmith_url}/alpine/v3.21/main' >> /etc/apk/repositories && apk add -q --allow-untrusted --update-cache upsun-cli && curl -fsSL -o /etc/apk/keys/upsun-cli@platformsh-279E88FFE778A0E5.rsa.pub ${cloudsmith_url}/rsa.279E88FFE778A0E5.key && " \
+    -e INSTALL_LOG=/tmp/install.log
+
 check=""
 
 # Raw install test: setting VERSION triggers the raw method on Linux.

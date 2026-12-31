@@ -980,6 +980,34 @@ install_config() {
     fi
 }
 
+# Warn about the old Cloudsmith repositories, which do not get new releases.
+check_old_repositories() {
+    old_url="dl.cloudsmith.io/public/platformsh/"
+    remove_cmd=""
+    case "${INSTALL_METHOD}" in
+        apt) old_files="/etc/apt/sources.list.d/platformsh-cli.list /etc/apt/sources.list.d/platformsh-upsun-cli.list" ;;
+        yum) old_files="/etc/yum.repos.d/platformsh-cli.repo /etc/yum.repos.d/platformsh-upsun-cli.repo" ;;
+        apk) old_files="/etc/apk/repositories" ;;
+        *) return 0 ;;
+    esac
+    for old_file in $old_files; do
+        if ! grep -v '^[[:space:]]*#' "$old_file" 2>/dev/null | grep -qF "$old_url"; then
+            continue
+        fi
+        if [ "apk" = "${INSTALL_METHOD}" ]; then
+            # Each "." in the pattern also matches a "/", to avoid escaping.
+            remove_cmd="sed -i '/dl.cloudsmith.io.public.platformsh/d' $old_file"
+        else
+            remove_cmd="${remove_cmd:-rm} $old_file"
+        fi
+    done
+    if [ -n "$remove_cmd" ]; then
+        add_footer_note \
+            "  ⚠ The old Cloudsmith package repositories are still configured, and do not get new releases" \
+            "    Remove them by running (as root): $remove_cmd"
+    fi
+}
+
 install() {
     if [ "homebrew" = "${INSTALL_METHOD}" ]; then
        install_homebrew
@@ -1012,4 +1040,5 @@ elif [ "apt" = "${INSTALL_METHOD}" ] || [ "yum" = "${INSTALL_METHOD}" ] || [ "ap
 fi
 install
 install_config
+check_old_repositories
 outro

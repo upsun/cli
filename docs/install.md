@@ -119,6 +119,23 @@ sudo dnf upgrade --refresh upsun-cli
 sudo yum clean expire-cache && sudo yum upgrade upsun-cli
 ```
 
+### Switching from Cloudsmith
+
+The CLI's packages used to be on Cloudsmith (`dl.cloudsmith.io`), where 5.9.0 is the last version. To switch, run the [installer script](#installer-script), or add the new repository as above and upgrade. Then remove the old repositories:
+
+```console
+# Ubuntu/Debian
+sudo rm -f /etc/apt/sources.list.d/platformsh-cli.list /etc/apt/sources.list.d/platformsh-upsun-cli.list
+
+# RPM
+sudo rm -f /etc/yum.repos.d/platformsh-cli.repo /etc/yum.repos.d/platformsh-upsun-cli.repo
+
+# Alpine
+sudo sed -i '/dl.cloudsmith.io.public.platformsh/d' /etc/apk/repositories
+```
+
+The new repositories also have the `platformsh-cli` package. The installer script only installs `upsun-cli`, so upgrade `platformsh-cli` with your package manager.
+
 ## npm
 
 The npm package needs Node.js 18 or later. It has builds for Linux (x64 and arm64), macOS, and Windows (x64), so not for 32-bit Linux or Windows on ARM.
