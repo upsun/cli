@@ -67,9 +67,15 @@ func (c *OAuthClient) ExchangeCode(ctx context.Context, code, verifier, redirect
 }
 
 // ExchangeAPIToken exchanges an API token for tokens, using the "api_token" grant.
-func (c *OAuthClient) ExchangeAPIToken(ctx context.Context, apiToken string) (*store.Entry, error) {
+//
+// If resource is set, the access token is bound to it (RFC 8707).
+func (c *OAuthClient) ExchangeAPIToken(ctx context.Context, apiToken, resource string) (*store.Entry, error) {
+	form := url.Values{"grant_type": {"api_token"}, "api_token": {apiToken}}
+	if resource != "" {
+		form.Set("resource", resource)
+	}
 	return c.withRetries(ctx, 1, func(ctx context.Context) (*store.Entry, bool, error) {
-		return c.postTokenTraced(ctx, c.clientForm(url.Values{"grant_type": {"api_token"}, "api_token": {apiToken}}))
+		return c.postTokenTraced(ctx, c.clientForm(form))
 	})
 }
 

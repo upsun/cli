@@ -48,6 +48,7 @@ type AuthServer struct {
 	refreshRequests int
 	refreshFailures int
 	exchanges       int
+	resources       []string
 	tokenLifetime   time.Duration
 	uniqueTokens    bool
 	jwtTokens       bool
@@ -153,6 +154,13 @@ func (s *AuthServer) APITokenExchanges() int {
 	s.refreshMu.Lock()
 	defer s.refreshMu.Unlock()
 	return s.exchanges
+}
+
+// APITokenResources returns the resources (RFC 8707) requested in api_token grant requests.
+func (s *AuthServer) APITokenResources() []string {
+	s.refreshMu.Lock()
+	defer s.refreshMu.Unlock()
+	return slices.Clone(s.resources)
 }
 
 // RefreshRequests returns the number of refresh_token grant requests received.
@@ -299,10 +307,18 @@ func NewAuthServer(t *testing.T) *AuthServer {
 		case "api_token":
 			srv.refreshMu.Lock()
 			srv.exchanges++
+			resource := req.Form.Get("resource")
+			if resource != "" {
+				srv.resources = append(srv.resources, resource)
+			}
 			srv.refreshMu.Unlock()
 			if i := slices.Index(ValidAPITokens, req.Form.Get("api_token")); i >= 0 {
+				accessToken := srv.newAccessTokenAt(i)
+				if resource != "" {
+					accessToken += "-for-resource"
+				}
 				_ = json.NewEncoder(w).Encode(map[string]any{
-					"access_token":  srv.newAccessTokenAt(i),
+					"access_token":  accessToken,
 					"expires_in":    srv.expiresIn(),
 					"token_type":    "bearer",
 					"refresh_token": srv.newRefreshToken(),

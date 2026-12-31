@@ -206,6 +206,50 @@ func (m *Manager) Token(ctx context.Context, rejected string) (*Token, error) {
 	return m.refresh(ctx, m.Settings.SessionID, rejected, "")
 }
 
+// ErrResourceNeedsAPIToken is returned when a token for a resource is requested without an API token.
+var ErrResourceNeedsAPIToken = errors.New("an access token for another resource can only be obtained with an API token")
+
+// ErrInvalidAPIToken is returned by ResourceToken when the auth server rejects the API token.
+var ErrInvalidAPIToken = errors.New("the API token is invalid")
+
+// ResourceToken exchanges the API token for an access token bound to a resource (RFC 8707). It is not stored.
+//
+// It is only supported with an API token, set via config or stored by auth:api-token-login: for other logins, the
+// auth server only allows resources that were granted at login.
+func (m *Manager) ResourceToken(ctx context.Context, resource string) (*Token, error) {
+	if m.Settings.TokenWithheld {
+		return nil, ErrTokenWithheld
+	}
+	apiToken, err := m.ConfiguredAPIToken()
+	if err != nil {
+		return nil, err
+	}
+	if apiToken == "" && m.Settings.AccessToken != "" {
+		// An access token set via config takes precedence over a stored API token.
+		return nil, ErrResourceNeedsAPIToken
+	}
+	if apiToken == "" {
+		if apiToken, err = m.apiToken(ctx); err != nil {
+			return nil, err
+		}
+	}
+	if apiToken == "" {
+		return nil, ErrResourceNeedsAPIToken
+	}
+	e, err := m.OAuth.ExchangeAPIToken(ctx, apiToken, resource)
+	if err != nil {
+		var oerr *OAuthError
+		if errors.As(err, &oerr) && isInvalidAPITokenError(oerr) {
+			// Not a LoginRequiredError, as a browser login cannot provide a token for a resource.
+			return nil, ErrInvalidAPIToken
+		}
+		return nil, fmt.Errorf("failed to exchange the API token: %w", err)
+	}
+	// The auth server issues no refresh token for this grant. One is not revoked if it does: revoking it would also
+	// revoke the access token (RFC 7009, section 2.1).
+	return &Token{AccessToken: e.AccessToken, Expires: e.Expires}, nil
+}
+
 // Status returns the authentication state.
 func (m *Manager) Status(ctx context.Context) (*Status, error) {
 	s := &Status{SessionIDs: []string{}}
@@ -320,7 +364,7 @@ func (m *Manager) refresh(ctx context.Context, id, rejected, apiToken string) (*
 	}
 
 	if apiToken != "" {
-		newEntry, err := m.OAuth.ExchangeAPIToken(ctx, apiToken)
+		newEntry, err := m.OAuth.ExchangeAPIToken(ctx, apiToken, "")
 		if err != nil {
 			var oerr *OAuthError
 			if errors.As(err, &oerr) && isInvalidAPITokenError(oerr) {

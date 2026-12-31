@@ -52,7 +52,7 @@ func newAPITokenLoginCommand(cnf *config.Config) *cobra.Command {
 					fmt.Fprintln(stderr, color.RedString("The token cannot be empty"))
 					continue
 				}
-				entry, err := m.OAuth.ExchangeAPIToken(cmd.Context(), apiToken)
+				entry, err := m.OAuth.ExchangeAPIToken(cmd.Context(), apiToken, "")
 				if err != nil {
 					var oerr *auth.OAuthError
 					if !errors.As(err, &oerr) {
