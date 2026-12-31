@@ -180,6 +180,8 @@ exit_with_error() {
 
     output "$(create_table "$title")" "error"
 
+    print_footer_notes
+
     output "\nGet help with your $vendor_name CLI installation:" "heading"
     output "  Inspect the logs: ${INSTALL_LOG}"
     output "  Read the docs: $docs_url/anchors/cli/"
@@ -212,12 +214,16 @@ outro() {
     output "\nUseful links:" "heading"
     output "  CLI introduction: $docs_url/anchors/cli/"
 
+    print_footer_notes
+
+    output "\nThank you for using $vendor_name!"
+}
+
+print_footer_notes() {
     if [ ! -z "$footer_notes" ]; then
         output "\nWarning during installation:" "heading"
         output "$footer_notes" "warning"
     fi
-
-    output "\nThank you for using $vendor_name!"
 }
 
 add_footer_note() {
@@ -980,6 +986,34 @@ install_config() {
     fi
 }
 
+# Warn about the old Cloudsmith repositories, which do not get new releases.
+check_old_repositories() {
+    # This is also used in a sed command, where a "/" must be in brackets.
+    old_url="dl.cloudsmith.io[/]public[/]platformsh[/](cli|upsun-cli)[/]"
+    remove_cmd=""
+    case "${INSTALL_METHOD}" in
+        apt) old_files="/etc/apt/sources.list.d/platformsh-cli.list /etc/apt/sources.list.d/platformsh-upsun-cli.list" ;;
+        yum) old_files="/etc/yum.repos.d/platformsh-cli.repo /etc/yum.repos.d/platformsh-upsun-cli.repo" ;;
+        apk) old_files="/etc/apk/repositories" ;;
+        *) return 0 ;;
+    esac
+    for old_file in $old_files; do
+        if ! grep -v '^[[:space:]]*#' "$old_file" 2>/dev/null | grep -qE "$old_url"; then
+            continue
+        fi
+        if [ "apk" = "${INSTALL_METHOD}" ]; then
+            remove_cmd="sed -i -E '/${old_url}/d' $old_file"
+        else
+            remove_cmd="${remove_cmd:-rm} $old_file"
+        fi
+    done
+    if [ -n "$remove_cmd" ]; then
+        add_footer_note \
+            "  ⚠ The old Cloudsmith package repositories are still configured, and do not get new releases" \
+            "    Remove them by running (as root): $remove_cmd"
+    fi
+}
+
 install() {
     if [ "homebrew" = "${INSTALL_METHOD}" ]; then
        install_homebrew
@@ -1010,6 +1044,8 @@ elif [ "apt" = "${INSTALL_METHOD}" ] || [ "yum" = "${INSTALL_METHOD}" ] || [ "ap
         check_ca_certificates
     fi
 fi
+# This is before the install, which fails if an old repository is unavailable.
+check_old_repositories
 install
 install_config
 outro
