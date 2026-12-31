@@ -55,7 +55,7 @@ class EnvironmentDeployTypeCommand extends CommandBase
         $newType = Argument::stringOrNull($input, 'type');
         if ($newType === null) {
             if (Option::bool($input, 'pipe')) {
-                $output->writeln($currentType);
+                $output->writeln($currentType, OutputInterface::OUTPUT_RAW);
                 return 0;
             }
             $this->selector->ensurePrintedSelection($selection, true);

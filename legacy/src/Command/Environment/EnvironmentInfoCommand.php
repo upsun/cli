@@ -79,7 +79,7 @@ class EnvironmentInfoCommand extends CommandBase
             default => $this->api->getNestedProperty($environment, $property),
         };
 
-        $output->writeln($this->propertyFormatter->format($value, $property));
+        $output->writeln($this->propertyFormatter->format($value, $property), OutputInterface::OUTPUT_RAW);
 
         return 0;
     }

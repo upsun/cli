@@ -84,7 +84,7 @@ class LocalDrushAliasesCommand extends CommandBase
         $current_group = $this->drush->getAliasGroup($project, $projectRoot);
 
         if (Option::bool($input, 'pipe')) {
-            $output->writeln($current_group);
+            $output->writeln($current_group, OutputInterface::OUTPUT_RAW);
 
             return 0;
         }

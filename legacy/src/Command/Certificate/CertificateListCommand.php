@@ -87,7 +87,7 @@ class CertificateListCommand extends CommandBase
         if (Option::bool($input, 'pipe-domains')) {
             foreach ($certs as $cert) {
                 foreach ($cert->domains as $domain) {
-                    $output->writeln($domain);
+                    $output->writeln($domain, OutputInterface::OUTPUT_RAW);
                 }
             }
 

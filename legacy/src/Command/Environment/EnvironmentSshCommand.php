@@ -68,7 +68,7 @@ class EnvironmentSshCommand extends CommandBase
                 if (in_array($environment->status, ['inactive', 'paused'], true)) {
                     throw new EnvironmentStateException('The environment is ' . $environment->status, $environment);
                 }
-                $output->writeln(array_values($environment->getSshUrls()));
+                $output->writeln(array_values($environment->getSshUrls()), OutputInterface::OUTPUT_RAW);
 
                 return 0;
             }
@@ -102,7 +102,7 @@ class EnvironmentSshCommand extends CommandBase
         }
 
         if (Option::bool($input, 'pipe')) {
-            $output->write($sshUrl);
+            $output->write($sshUrl, false, OutputInterface::OUTPUT_RAW);
             return 0;
         }
 

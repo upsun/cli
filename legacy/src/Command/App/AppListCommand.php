@@ -66,7 +66,7 @@ class AppListCommand extends CommandBase
         if (Option::bool($input, 'pipe')) {
             $appNames = array_keys($apps);
             sort($appNames, SORT_NATURAL);
-            $output->writeln($appNames);
+            $output->writeln($appNames, OutputInterface::OUTPUT_RAW);
 
             return 0;
         }

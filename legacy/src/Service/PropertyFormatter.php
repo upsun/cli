@@ -187,9 +187,9 @@ class PropertyFormatter implements InputConfiguringInterface
             return;
         }
         if (!is_string($data)) {
-            $output->write(Yaml::dump($data, 5, 4, Yaml::DUMP_MULTI_LINE_LITERAL_BLOCK));
+            $output->write(Yaml::dump($data, 5, 4, Yaml::DUMP_MULTI_LINE_LITERAL_BLOCK), false, OutputInterface::OUTPUT_RAW);
         } else {
-            $output->writeln($this->format($data, $key));
+            $output->writeln($this->format($data, $key), OutputInterface::OUTPUT_RAW);
         }
     }
 }

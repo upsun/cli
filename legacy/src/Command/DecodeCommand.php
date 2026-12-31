@@ -92,9 +92,9 @@ class DecodeCommand extends CommandBase
         }
 
         if (is_string($value)) {
-            $output->writeln($value);
+            $output->writeln($value, OutputInterface::OUTPUT_RAW);
         } else {
-            $output->writeln((string) json_encode($value, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+            $output->writeln((string) json_encode($value, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), OutputInterface::OUTPUT_RAW);
         }
 
         return 0;

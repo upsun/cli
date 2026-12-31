@@ -44,12 +44,17 @@ func serveGitRepository(t *testing.T) (f *cmdFactory, projectID string) {
 	commits := map[string]map[string]any{
 		"c1": {"tree": "t-old", "parents": []string{}, "message": "Initial commit"},
 		"c2": {"tree": "t-root", "parents": []string{"c1"}, "message": "Add src"},
+		"c3": {"tree": "t-tags", "parents": []string{}, "message": "Paths like console markup"},
 	}
 	trees := map[string][]gitTreeEntry{
 		"t-old": {{"README.md", "100644", "blob", "b-readme-old"}},
 		"t-root": {
 			{"README.md", "100644", "blob", "b-readme"},
 			{"src", "040000", "tree", "t-src"},
+		},
+		"t-tags": {
+			{"<info>file", "100644", "blob", "b-readme"},
+			{"<info>dir", "040000", "tree", "t-src"},
 		},
 		"t-src": {{"main.go", "100644", "blob", "b-main"}},
 	}
@@ -193,4 +198,15 @@ func TestRepo(t *testing.T) {
 		assertExitCode(t, 2, err)
 		assert.Contains(t, stderr, "File or directory not found: missing")
 	})
+}
+
+// TestRepoLsExactPaths checks that paths that look like the legacy CLI's console markup are not changed.
+func TestRepoLsExactPaths(t *testing.T) {
+	t.Parallel()
+	f, projectID := serveGitRepository(t)
+
+	assert.Equal(t, "<info>file\n\x1b[36m<info>dir/\x1b[39m\n",
+		f.Run("repo:ls", "-p", projectID, "-e", "main", "--commit", "c3", "--ansi"))
+	assert.Equal(t, "100644 blob b-readme\t<info>file\n040000 tree t-src\t<info>dir\n",
+		f.Run("repo:ls", "-p", projectID, "-e", "main", "--commit", "c3", "--git-style", "--ansi"))
 }

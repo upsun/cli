@@ -91,7 +91,7 @@ class ProjectInfoCommand extends CommandBase
                 $value = $this->api->getNestedProperty($project, $property);
         }
 
-        $output->writeln($this->propertyFormatter->format($value, $property));
+        $output->writeln($this->propertyFormatter->format($value, $property), OutputInterface::OUTPUT_RAW);
 
         return 0;
     }

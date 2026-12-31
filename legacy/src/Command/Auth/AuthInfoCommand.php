@@ -62,7 +62,7 @@ class AuthInfoCommand extends CommandBase
         // Exit early if it's the user ID.
         if ($property === 'id') {
             $userId = $this->api->getMyUserId(Option::bool($input, 'refresh'));
-            $output->writeln($userId);
+            $output->writeln($userId, OutputInterface::OUTPUT_RAW);
             return 0;
         }
 
@@ -87,7 +87,7 @@ class AuthInfoCommand extends CommandBase
                     throw new InvalidArgumentException('Property not found: ' . $property);
                 }
             }
-            $output->writeln($this->propertyFormatter->format($info[$property], $property));
+            $output->writeln($this->propertyFormatter->format($info[$property], $property), OutputInterface::OUTPUT_RAW);
 
             return 0;
         }

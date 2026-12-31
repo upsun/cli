@@ -63,7 +63,7 @@ class ServiceListCommand extends CommandBase
         if (Option::bool($input, 'pipe')) {
             $names = array_keys($services);
             sort($names, SORT_NATURAL);
-            $output->writeln($names);
+            $output->writeln($names, OutputInterface::OUTPUT_RAW);
 
             return 0;
         }
