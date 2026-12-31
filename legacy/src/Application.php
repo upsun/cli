@@ -47,6 +47,8 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\DependencyInjection\Dumper\PhpDumper;
 use Symfony\Component\DependencyInjection\Loader\YamlFileLoader;
 use Symfony\Component\EventDispatcher\EventDispatcher;
+use Symfony\Component\Filesystem\Exception\IOException;
+use Symfony\Component\Filesystem\Filesystem;
 
 class Application extends ParentApplication
 {
@@ -196,11 +198,17 @@ class Application extends ParentApplication
                 $this->container->addCompilerPass(new HiddenAliasesPass());
                 $this->container->addCompilerPass(new AddConsoleCommandPass());
                 $this->container->compile();
-                $dumper = new PhpDumper($this->container);
-                if (!is_dir(dirname($cacheFile))) {
-                    mkdir(dirname($cacheFile), 0o755, true);
+                /** @var string $code */
+                $code = (new PhpDumper($this->container))->dump();
+                try {
+                    // Write atomically, as other processes may load the file at the same time.
+                    (new Filesystem())->dumpFile($cacheFile, $code);
+                } catch (IOException $e) {
+                    // On Windows, replacing the file can fail while another process has it open.
+                    if ($recompile || !file_exists($cacheFile)) {
+                        trigger_error($e->getMessage(), E_USER_WARNING);
+                    }
                 }
-                file_put_contents($cacheFile, $dumper->dump());
             }
         }
 
