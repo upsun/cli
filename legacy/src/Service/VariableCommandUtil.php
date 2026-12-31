@@ -122,9 +122,6 @@ class VariableCommandUtil
         $values = [];
         foreach ($properties as $key => $value) {
             $headings[] = new AdaptiveTableCell($key, ['wrap' => false]);
-            if ($key === 'value') {
-                $value = wordwrap((string) $value, 80, "\n", true);
-            }
             $values[] = $this->propertyFormatter->format($value, $key);
         }
         $this->table->renderSimple($values, $headings);
