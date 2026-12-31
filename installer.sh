@@ -982,7 +982,8 @@ install_config() {
 
 # Warn about the old Cloudsmith repositories, which do not get new releases.
 check_old_repositories() {
-    old_url="dl.cloudsmith.io/public/platformsh/"
+    # This is also used in a sed command, where a "/" must be in brackets.
+    old_url="dl.cloudsmith.io[/]public[/]platformsh[/](cli|upsun-cli)[/]"
     remove_cmd=""
     case "${INSTALL_METHOD}" in
         apt) old_files="/etc/apt/sources.list.d/platformsh-cli.list /etc/apt/sources.list.d/platformsh-upsun-cli.list" ;;
@@ -991,12 +992,11 @@ check_old_repositories() {
         *) return 0 ;;
     esac
     for old_file in $old_files; do
-        if ! grep -v '^[[:space:]]*#' "$old_file" 2>/dev/null | grep -qF "$old_url"; then
+        if ! grep -v '^[[:space:]]*#' "$old_file" 2>/dev/null | grep -qE "$old_url"; then
             continue
         fi
         if [ "apk" = "${INSTALL_METHOD}" ]; then
-            # Each "." in the pattern also matches a "/", to avoid escaping.
-            remove_cmd="sed -i '/dl.cloudsmith.io.public.platformsh/d' $old_file"
+            remove_cmd="sed -i -E '/${old_url}/d' $old_file"
         else
             remove_cmd="${remove_cmd:-rm} $old_file"
         fi

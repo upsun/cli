@@ -131,7 +131,7 @@ sudo rm -f /etc/apt/sources.list.d/platformsh-cli.list /etc/apt/sources.list.d/p
 sudo rm -f /etc/yum.repos.d/platformsh-cli.repo /etc/yum.repos.d/platformsh-upsun-cli.repo
 
 # Alpine
-sudo sed -i '/dl.cloudsmith.io.public.platformsh/d' /etc/apk/repositories
+sudo sed -i -E '/dl.cloudsmith.io[/]public[/]platformsh[/](cli|upsun-cli)[/]/d' /etc/apk/repositories
 ```
 
 The new repositories also have the `platformsh-cli` package. The installer script only installs `upsun-cli`, so upgrade `platformsh-cli` with your package manager.

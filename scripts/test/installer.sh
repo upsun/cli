@@ -78,7 +78,7 @@ run_test "alpine:3.21 (upgrade)" "alpine:3.21" \
 cloudsmith_url="https://dl.cloudsmith.io/public/platformsh/upsun-cli"
 check="upsun --version && test \"\$(upsun --version)\" != 'Upsun CLI 5.9.0' && sleep 1 \
     && cmd=\$(sed -n 's/^ *Remove them by running (as root): \([^[:cntrl:]]*\).*/\1/p' /tmp/install.log) && echo \"\$cmd\" && test -n \"\$cmd\" && sh -c \"\$cmd\" \
-    && ! grep -rs cloudsmith /etc/apt/sources.list.d /etc/yum.repos.d /etc/apk/repositories"
+    && test -z \"\$(grep -rs cloudsmith /etc/apt/sources.list.d /etc/yum.repos.d /etc/apk/repositories)\""
 
 run_test "debian:bookworm (Cloudsmith)" "debian:bookworm" \
     "apt-get update -qq && apt-get install -y -qq curl ca-certificates && echo 'deb [trusted=yes] ${cloudsmith_url}/deb/debian bookworm main' > /etc/apt/sources.list.d/platformsh-upsun-cli.list && apt-get update -qq && apt-get install -y -qq upsun-cli && " \
