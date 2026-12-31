@@ -113,6 +113,11 @@ ssh: {domain_wildcards: ["*.example.site"]}
 	assert.Contains(t, buf.String(), "A new release of the "+bin.Application.Name+" is available")
 	assert.Contains(t, buf.String(), "scoop update "+bin.Application.Executable)
 
+	// The package manager owns the binary, so the old repository applies to an alt CLI too.
+	buf.Reset()
+	printUpdateMessage(buf, rel, cnf, internal.InstallOldRepo)
+	assert.Contains(t, buf.String(), "#switching-from-cloudsmith")
+
 	// Without an upgrade command, an alt CLI (e.g. with a private copy of the binary) shows nothing.
 	buf.Reset()
 	printUpdateMessage(buf, rel, cnf, internal.InstallUnknown)
@@ -141,6 +146,10 @@ func TestPrintUpdateMessageFormat(t *testing.T) {
 		{"scoop", internal.InstallScoop, firstLines + "To upgrade, run: scoop update " + cnf.Application.Executable + "\n"},
 		{"unknown", internal.InstallUnknown, firstLines +
 			"To upgrade, follow the instructions at: https://github.com/" + cnf.Wrapper.GitHubRepo + "#upgrade\n"},
+		{"old repository", internal.InstallOldRepo, firstLines +
+			"This CLI was installed from a package repository that no longer gets new releases.\n" +
+			"To switch to the new one, see: https://github.com/" + cnf.Wrapper.GitHubRepo +
+			"/blob/main/docs/install.md#switching-from-cloudsmith\n"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

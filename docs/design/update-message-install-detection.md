@@ -41,6 +41,11 @@ got a new release when they happened to upgrade. This revision changes that:
     (dnf 4) for `rpm -i`, and `@commandline` for `dnf install ./file.rpm`.
   - yum: `yum -C info installed` has a `From repo` line, naming a repository
     that `yum -C repolist enabled` lists.
+- The CLI's old repositories on Cloudsmith do not count, as they get no new
+  releases: they are recognized by URL (apt, apk) or repository ID (dnf, yum).
+  If no other repository has the package, the method is `old-repo`, and the
+  notice links to the instructions for switching instead of an upgrade command
+  (2026-12-31).
 - The package name is the new `wrapper.package_name` config key.
 - Commands, with `sudo` unless running as root (or `doas`, if it is installed
   and `sudo` is not, as is usual on Alpine):

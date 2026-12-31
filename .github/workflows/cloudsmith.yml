@@ -1,0 +1,67 @@
+name: Upload to Cloudsmith
+
+# Uploads a published release to the old Cloudsmith repositories, so that their users are told to switch to
+# repositories.upsun.com. This is only run by hand, and will be removed with those repositories.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'The tag of a published release (e.g. v5.0.0)'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cloudsmith
+
+jobs:
+  upload:
+    # The first RPM uploaded is for this architecture, which has fewer users, in case there is a problem with it.
+    runs-on: ubuntu-24.04-arm
+    environment: production
+    timeout-minutes: 60
+    env:
+      TAG: ${{ inputs.tag }}
+    steps:
+      - name: Check out repository code
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Check the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Tag '$TAG' is not a stable version (vMAJOR.MINOR.PATCH)"
+            exit 1
+          fi
+          if [ "$(gh release view "$TAG" --json isDraft,isPrerelease --jq '.isDraft or .isPrerelease')" != "false" ]; then
+            echo "::error::$TAG is not a published stable release"
+            exit 1
+          fi
+          git fetch --depth=1 origin "refs/tags/$TAG:refs/tags/$TAG"
+          if ! git grep -q dl.cloudsmith.io "$TAG" -- internal/package_repo.go; then
+            echo "::error::$TAG does not have the message that tells users to switch repositories"
+            exit 1
+          fi
+
+      - name: Install tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y rpm python3-venv
+          python3 -m venv "$RUNNER_TEMP/cloudsmith"
+          "$RUNNER_TEMP/cloudsmith/bin/pip" install cloudsmith-cli==1.32.3
+          echo "$RUNNER_TEMP/cloudsmith/bin" >> "$GITHUB_PATH"
+
+      - name: Download the packages
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release download "$TAG" --dir dist --pattern '*_linux_*'
+
+      - name: Upload
+        env:
+          CLOUDSMITH_API_KEY: ${{ secrets.CLOUDSMITH_API_KEY }}
+        run: VERSION="${TAG#v}" bash cloudsmith.sh

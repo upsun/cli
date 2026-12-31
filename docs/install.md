@@ -121,7 +121,7 @@ sudo yum clean expire-cache && sudo yum upgrade upsun-cli
 
 ### Switching from Cloudsmith
 
-The CLI's packages used to be on Cloudsmith (`dl.cloudsmith.io`), where 5.9.0 is the last version. To switch, run the [installer script](#installer-script), or add the new repository as above and upgrade. Then remove the old repositories:
+The CLI's packages used to be on Cloudsmith (`dl.cloudsmith.io`), which does not get new releases. To switch, run the [installer script](#installer-script), or add the new repository as above and upgrade. Then remove the old repositories:
 
 ```console
 # Ubuntu/Debian

@@ -97,7 +97,8 @@ func printUpdateMessage(
 	bin := cnf.Embedded()
 	exe, _ := os.Executable()
 	upgradeCmd := upgradeCommandFor(bin, method, exe)
-	if upgradeCmd == "" && !cnf.IsEmbedded() {
+	oldRepo := method == internal.InstallOldRepo && bin.Wrapper.GitHubRepo != ""
+	if upgradeCmd == "" && !oldRepo && !cnf.IsEmbedded() {
 		return false
 	}
 
@@ -109,9 +110,17 @@ func printUpdateMessage(
 	fmt.Fprintln(w, color.YellowString(rel.URL))
 
 	// The upgrade command is last, after a blank line, so that it is easy to copy.
-	if upgradeCmd != "" {
+	switch {
+	case oldRepo:
+		fmt.Fprintf(
+			w,
+			"\nThis CLI was installed from a package repository that no longer gets new releases.\n"+
+				"To switch to the new one, see: https://github.com/%s/blob/main/docs/install.md#switching-from-cloudsmith\n",
+			bin.Wrapper.GitHubRepo,
+		)
+	case upgradeCmd != "":
 		fmt.Fprintf(w, "\nTo upgrade, run: %s\n", color.YellowString(upgradeCmd))
-	} else if bin.Wrapper.GitHubRepo != "" {
+	case bin.Wrapper.GitHubRepo != "":
 		fmt.Fprintf(
 			w,
 			"\nTo upgrade, follow the instructions at: https://github.com/%s#upgrade\n",

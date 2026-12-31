@@ -64,7 +64,12 @@ func TestDetectInstallMethod(t *testing.T) {
 				fileExists: fileAt("/usr/share/upsun/install-source"),
 				pkgManager: func(string) InstallMethod { return InstallApk },
 				pkgName:    "example-cli",
-				inRepo:     func(m InstallMethod, pkg string) bool { return m == InstallApk && pkg == "example-cli" },
+				repoStatus: func(m InstallMethod, pkg string) repoStatus {
+					if m == InstallApk && pkg == "example-cli" {
+						return repoActive
+					}
+					return repoNone
+				},
 			},
 			want: InstallApk,
 		},
@@ -76,9 +81,21 @@ func TestDetectInstallMethod(t *testing.T) {
 				fileExists: fileAt("/usr/share/upsun/install-source"),
 				pkgManager: func(string) InstallMethod { return InstallApt },
 				pkgName:    "example-cli",
-				inRepo:     func(InstallMethod, string) bool { return false },
+				repoStatus: func(InstallMethod, string) repoStatus { return repoNone },
 			},
 			want: InstallPackage,
+		},
+		{
+			name: "package marker present, only in a retired repository",
+			probe: installProbe{
+				goos: "linux", exe: "/usr/bin/upsun", slug: "upsun",
+				getenv: func(string) string { return "" }, brewPrefix: noBrew,
+				fileExists: fileAt("/usr/share/upsun/install-source"),
+				pkgManager: func(string) InstallMethod { return InstallApt },
+				pkgName:    "example-cli",
+				repoStatus: func(InstallMethod, string) repoStatus { return repoRetired },
+			},
+			want: InstallOldRepo,
 		},
 		{
 			name: "package marker present, no package name in config",
@@ -193,8 +210,8 @@ func TestDetectInstallMethod(t *testing.T) {
 					}
 					return InstallUnknown
 				},
-				pkgName: "example-cli",
-				inRepo:  func(InstallMethod, string) bool { return true },
+				pkgName:    "example-cli",
+				repoStatus: func(InstallMethod, string) repoStatus { return repoActive },
 			},
 			want: InstallDnf,
 		},
