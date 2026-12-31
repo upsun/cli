@@ -180,6 +180,8 @@ exit_with_error() {
 
     output "$(create_table "$title")" "error"
 
+    print_footer_notes
+
     output "\nGet help with your $vendor_name CLI installation:" "heading"
     output "  Inspect the logs: ${INSTALL_LOG}"
     output "  Read the docs: $docs_url/anchors/cli/"
@@ -212,12 +214,16 @@ outro() {
     output "\nUseful links:" "heading"
     output "  CLI introduction: $docs_url/anchors/cli/"
 
+    print_footer_notes
+
+    output "\nThank you for using $vendor_name!"
+}
+
+print_footer_notes() {
     if [ ! -z "$footer_notes" ]; then
         output "\nWarning during installation:" "heading"
         output "$footer_notes" "warning"
     fi
-
-    output "\nThank you for using $vendor_name!"
 }
 
 add_footer_note() {
@@ -1038,7 +1044,8 @@ elif [ "apt" = "${INSTALL_METHOD}" ] || [ "yum" = "${INSTALL_METHOD}" ] || [ "ap
         check_ca_certificates
     fi
 fi
+# This is before the install, which fails if an old repository is unavailable.
+check_old_repositories
 install
 install_config
-check_old_repositories
 outro
