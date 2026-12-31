@@ -239,7 +239,7 @@ abstract class MetricsCommandBase extends CommandBase
         return [$items, $environment];
     }
 
-    /** @return array<String> */
+    /** @return list<string> */
     private function getServices(InputInterface $input, Environment $environment): array
     {
         // Select services based on the --service or --type options.
@@ -255,14 +255,14 @@ abstract class MetricsCommandBase extends CommandBase
                 throw new \RuntimeException('No services were found matching the name(s): ' . implode(', ', $servicesInput));
             }
         } elseif ($typeInput = ArrayArgument::getOption($input, 'type')) {
-            $byType = [];
+            $byType = ['router' => ['router']];
             foreach ($allServices as $name => $service) {
                 $type = $service->type;
                 [$prefix] = explode(':', $service->type, 2);
                 $byType[$type][] = $name;
                 $byType[$prefix][] = $name;
             }
-            $selectedKeys = Wildcard::select(array_merge(array_keys($byType), ['router']), $typeInput);
+            $selectedKeys = Wildcard::select(array_keys($byType), $typeInput);
             if (!$selectedKeys) {
                 $this->stdErr->writeln('No services were found matching the type(s): <error>' . implode(', ', $typeInput) . '</error>');
 
@@ -271,10 +271,10 @@ abstract class MetricsCommandBase extends CommandBase
             foreach ($selectedKeys as $selectedKey) {
                 $selectedServiceNames = array_merge($selectedServiceNames, $byType[$selectedKey]);
             }
-            $selectedServiceNames = array_unique($selectedServiceNames);
         }
 
-        return $selectedServiceNames;
+        // Reindex the names, as the keys are used in the API query.
+        return array_values(array_unique($selectedServiceNames));
     }
 
     /**
