@@ -219,6 +219,7 @@ class ResourcesUtil
                 $this->stdErr->writeln('No services were found matching the type(s): <error>' . implode('</error>, <error>', $requestedTypes) . '</error>');
                 return false;
             }
+            $selectedNames = [];
             foreach ($selectedTypes as $selectedType) {
                 $selectedNames = array_merge($selectedNames, $byType[$selectedType]);
             }
